@@ -110,3 +110,30 @@ class Database:
     def delete(self, instance: Model) -> None:
         pk = next((k for k, c in instance._columns().items() if c.primary_key), "id")
         self.execute(f"DELETE FROM {instance._table()} WHERE {pk} = ?", (getattr(instance, pk),))
+
+    def count(self, model_cls: type[T]) -> int:
+        row = self.execute(f"SELECT COUNT(*) AS c FROM {model_cls._table()}").fetchone()
+        return int(row["c"]) if row else 0
+
+    def update(self, instance: T) -> T:
+        pk = next((k for k, c in instance._columns().items() if c.primary_key), "id")
+        cols = [k for k in instance._columns() if k != pk]
+        sets = ", ".join(f"{k} = ?" for k in cols)
+        vals = tuple(getattr(instance, k) for k in cols) + (getattr(instance, pk),)
+        self.execute(f"UPDATE {instance._table()} SET {sets} WHERE {pk} = ?", vals)
+        return instance
+
+    def paginate(self, model_cls: type[T], *, page: int = 1, per_page: int = 20) -> dict[str, Any]:
+        import math
+        page = max(1, int(page))
+        per_page = max(1, int(per_page))
+        total = self.count(model_cls)
+        offset = (page - 1) * per_page
+        rows = self.execute(f"SELECT * FROM {model_cls._table()} LIMIT ? OFFSET ?", (per_page, offset)).fetchall()
+        return {
+            "items": [model_cls(**dict(r)) for r in rows],
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "pages": max(1, math.ceil(total / per_page)),
+        }

@@ -1,6 +1,7 @@
 """Self-contained Velox Template Engine (Jinja2 parity: {{ var|filter }}, {% if %}, {% for %}, {% extends %}/{% block %})."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any, Callable
@@ -20,6 +21,13 @@ DEFAULT_FILTERS: dict[str, Callable[[Any], Any]] = {
     "length": len,
     "safe": lambda v: Markup(str(v)),
     "default": lambda v: v if v is not None else "",
+    "tojson": lambda v: json.dumps(v, ensure_ascii=False),
+    "capitalize": lambda v: str(v).capitalize(),
+    "join": lambda v: ", ".join(str(x) for x in (v or [])),
+    "first": lambda v: v[0] if v else "",
+    "last": lambda v: v[-1] if v else "",
+    "abs": abs,
+    "round": round,
 }
 
 
@@ -89,12 +97,24 @@ def _render_tokens(tokens: list[str], idx: int, ctx: dict[str, Any], filters: di
             if keyword in stop_tags:
                 return "".join(out), idx, tag
             if keyword == "if":
-                cond = tag[2:].strip()
-                true_body, idx, end_tag = _render_tokens(tokens, idx, ctx, filters, {"else", "endif"})
-                false_body = ""
+                branches = [(tag[2:].strip(), None)]
+                body_part, idx, end_tag = _render_tokens(tokens, idx, ctx, filters, {"elif", "else", "endif"})
+                branches[0] = (branches[0][0], body_part)
+                while end_tag.startswith("elif"):
+                    e_cond = end_tag[4:].strip()
+                    e_body, idx, end_tag = _render_tokens(tokens, idx, ctx, filters, {"elif", "else", "endif"})
+                    branches.append((e_cond, e_body))
+                else_body = ""
                 if end_tag.startswith("else"):
-                    false_body, idx, _ = _render_tokens(tokens, idx, ctx, filters, {"endif"})
-                out.append(true_body if _eval_cond(cond, ctx, filters) else false_body)
+                    else_body, idx, _ = _render_tokens(tokens, idx, ctx, filters, {"endif"})
+                matched = False
+                for b_cond, b_body in branches:
+                    if _eval_cond(b_cond, ctx, filters):
+                        out.append(b_body or "")
+                        matched = True
+                        break
+                if not matched:
+                    out.append(else_body)
             elif keyword == "for":
                 m = re.match(r"for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(.+)", tag)
                 if m:
@@ -114,10 +134,12 @@ def _render_tokens(tokens: list[str], idx: int, ctx: dict[str, Any], filters: di
                                 if depth == 0:
                                     break
                         body_tokens.append(t)
-                    items = _resolve_expr(iter_expr, ctx, filters) or []
-                    for item in items:
+                    items = list(_resolve_expr(iter_expr, ctx, filters) or [])
+                    total_items = len(items)
+                    for i_idx, item in enumerate(items):
                         child_ctx = dict(ctx)
                         child_ctx[var_name] = item
+                        child_ctx["loop"] = {"index": i_idx + 1, "index0": i_idx, "first": i_idx == 0, "last": i_idx == total_items - 1, "length": total_items}
                         chunk, _, _ = _render_tokens(body_tokens, 0, child_ctx, filters, set())
                         out.append(chunk)
             continue
@@ -146,8 +168,14 @@ class TemplateEngine:
 
         return _BLOCK_RE.sub(repl, parent_src)
 
+    def _expand_includes(self, source: str) -> str:
+        if not self.template_folder:
+            return source
+        inc_re = re.compile(r'\{%\s*include\s+["\']([^"\']+)["\']\s*%\}')
+        return inc_re.sub(lambda m: (self.template_folder / m.group(1)).read_text(encoding="utf-8"), source)
+
     def render_string(self, source: str, **context: Any) -> str:
-        expanded = self._expand_inheritance(source)
+        expanded = self._expand_includes(self._expand_inheritance(source))
         tokens = _TOKEN_RE.split(expanded)
         rendered, _, _ = _render_tokens(tokens, 0, context, self.filters, set())
         return rendered

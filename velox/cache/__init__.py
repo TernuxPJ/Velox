@@ -1,3 +1,2 @@
-from .store import Cache, FileCache, MemoryCache
-
-__all__ = ["Cache", "MemoryCache", "FileCache"]
+from .store import Cache, FileCache, MemoryCache, RedisCache
+__all__ = ["Cache", "MemoryCache", "FileCache", "RedisCache"]

@@ -294,6 +294,17 @@ class Velox:
         })
         await send({"type": "http.response.body", "body": resp.body})
 
+    def app_context(self):
+        from contextlib import contextmanager
+        @contextmanager
+        def _ctx():
+            tokens = push_context(self, Request())
+            try:
+                yield self
+            finally:
+                pop_context(tokens)
+        return _ctx()
+
     def test_client(self):
         from .test_client import VeloxTestClient
         return VeloxTestClient(self)

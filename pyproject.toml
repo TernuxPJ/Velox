@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "velox"
-version = "1.0.0"
+version = "2.0.0"
 description = "Velox — Unified, batteries-included WSGI + ASGI Python web framework combining 18 core subsystems in one zero-dependency package."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -31,3 +31,8 @@ include = ["velox*"]
 
 [tool.setuptools.package-data]
 velox = ["py.typed", "static/fonts/*.woff2", "static/css/*.css", "static/js/*.js"]
+
+[project.optional-dependencies]
+redis = ["redis>=5.0"]
+asgi = ["uvicorn>=0.30"]
+postgres = ["psycopg[binary]>=3.1"]

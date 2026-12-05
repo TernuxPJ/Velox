@@ -5,6 +5,7 @@ import json
 from http.cookies import SimpleCookie
 from typing import Any
 from urllib.parse import parse_qs
+from .multipart import FileStorage, parse_multipart
 
 
 class Request:
@@ -32,6 +33,9 @@ class Request:
         self.session: dict[str, Any] = {}
         self._json_cache: Any = None
         self._json_loaded = False
+        self._mp_parsed = False
+        self._mp_form: dict[str, str] = {}
+        self._mp_files: dict[str, FileStorage] = {}
 
     @property
     def args(self) -> dict[str, str]:
@@ -50,12 +54,26 @@ class Request:
     def content_type(self) -> str:
         return self.headers.get("content-type", "")
 
+    def _ensure_multipart(self) -> None:
+        if not self._mp_parsed:
+            self._mp_parsed = True
+            if "multipart/form-data" in self.content_type:
+                self._mp_form, self._mp_files = parse_multipart(self.content_type, self.data)
+
     @property
     def form(self) -> dict[str, str]:
+        if "multipart/form-data" in self.content_type:
+            self._ensure_multipart()
+            return self._mp_form
         if "application/x-www-form-urlencoded" in self.content_type:
             parsed = parse_qs(self.data.decode("utf-8", errors="replace"), keep_blank_values=True)
             return {k: v[0] if v else "" for k, v in parsed.items()}
         return {}
+
+    @property
+    def files(self) -> dict[str, FileStorage]:
+        self._ensure_multipart()
+        return self._mp_files
 
     def get_json(self, silent: bool = True) -> Any:
         if not self._json_loaded:

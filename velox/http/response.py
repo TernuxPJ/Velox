@@ -111,3 +111,37 @@ def send_file(path: str | Path, as_attachment: bool = False, download_name: str 
         fname = download_name or fp.name
         headers["Content-Disposition"] = f'attachment; filename="{fname}"'
     return Response(fp.read_bytes(), status=200, headers=headers, content_type=ctype)
+
+
+def send_from_directory(directory: str | Path, filename: str, *, as_attachment: bool = False) -> Response:
+    """Safely serves a file from directory with path-traversal protection and HTTP Range (206) support."""
+    from ..core.context import request as _req
+    from ..core.exceptions import abort as _abort
+
+    base = Path(directory).resolve()
+    target = (base / filename.lstrip("/")).resolve()
+    if not str(target).startswith(str(base)) or not target.is_file():
+        _abort(404, f"File not found: {filename}")
+    raw = target.read_bytes()
+    total = len(raw)
+    ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+    headers: dict[str, str] = {"Accept-Ranges": "bytes"}
+    if as_attachment:
+        headers["Content-Disposition"] = f'attachment; filename="{target.name}"'
+
+    try:
+        rng = _req.get_header("range")
+    except RuntimeError:
+        rng = ""
+
+    if rng.startswith("bytes="):
+        spec = rng[6:].split(",", 1)[0].strip()
+        start_s, end_s = (spec.split("-", 1) + [""])[:2]
+        start = int(start_s) if start_s else 0
+        end = int(end_s) if end_s else total - 1
+        end = min(end, total - 1)
+        if 0 <= start <= end < total:
+            chunk = raw[start : end + 1]
+            headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+            return Response(chunk, status=206, headers=headers, content_type=ctype)
+    return Response(raw, status=200, headers=headers, content_type=ctype)

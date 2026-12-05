@@ -94,3 +94,31 @@ class Cache:
                 return val
             return wrapper
         return decorator
+
+
+class RedisCache(MemoryCache):
+    """Redis-backed TTL cache when `redis` is installed; seamless MemoryCache fallback otherwise."""
+
+    def __init__(self, url: str = "redis://localhost:6379/0", default_timeout: int = 300):
+        super().__init__(default_timeout=default_timeout)
+        self.url = url
+        self._client = None
+        try:
+            import redis  # type: ignore
+            self._client = redis.from_url(url)
+            self._client.ping()
+        except Exception:
+            self._client = None
+
+    def set(self, key: str, value: Any, timeout: int | None = None) -> None:
+        if self._client is not None:
+            ttl = self.default_timeout if timeout is None else timeout
+            self._client.set(key, json.dumps(value), ex=ttl if ttl > 0 else None)
+            return
+        super().set(key, value, timeout=timeout)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        if self._client is not None:
+            raw = self._client.get(key)
+            return json.loads(raw) if raw is not None else default
+        return super().get(key, default)

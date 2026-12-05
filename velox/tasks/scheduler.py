@@ -29,6 +29,11 @@ class Scheduler:
         self.jobs[job_id] = job
         return job
 
+    def add_cron(self, expr: str, func: Callable[..., Any], *, job_id: str | None = None) -> ScheduledJob:
+        parts = expr.strip().split()
+        mins = int(parts[0][2:]) if parts and parts[0].startswith('*/') and parts[0][2:].isdigit() else 1
+        return self.add_job(job_id or f'cron:{func.__name__}', func, seconds=max(1, mins) * 60)
+
     def run_pending(self) -> list[str]:
         now = time.monotonic()
         ran: list[str] = []
