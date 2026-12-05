@@ -34,6 +34,7 @@ from .core import (
     request_started,
     signals,
 )
+from . import ecosystem
 from .debug import DebugToolbar
 from .db import Column, Database, Field, MigrationManager, Model, MongoAdapter, Schema, ValidationError
 from .forms import (
@@ -82,5 +83,5 @@ __all__ = [
     "SessionManager",
     "Mail", "Message",
     "Scheduler", "TaskQueue", "Job",
-    "DebugToolbar",
+    "DebugToolbar", "ecosystem",
 ]
