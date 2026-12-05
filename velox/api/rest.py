@@ -1,4 +1,4 @@
-"""OpenAPI 3.1 REST API Toolkit + VexoStream-Styled Interactive /docs UI."""
+"""OpenAPI 3.1 REST API Toolkit + Exact Rubixo-Styled Interactive /docs UI."""
 from __future__ import annotations
 
 import json
@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from ..http.response import Response, jsonify
-from ..ui.theme import render_page
+from ..ui.theme import icon, render_page
 
 
 class Resource:
@@ -49,42 +49,46 @@ class API:
         @app.get(self.docs_url, endpoint="velox_api_docs")
         def _docs():
             spec_json = json.dumps(self.openapi_spec())
-            extra_css = """
-.ep-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-.m{font-family:var(--vx-mono);font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:8px;text-transform:uppercase;}
-.m-get{background:rgba(37,99,235,0.22);color:#60A5FA;} .m-post{background:rgba(34,197,94,0.2);color:#4ADE80;}
-.m-put,.m-patch{background:rgba(245,158,11,0.2);color:#FBBF24;} .m-delete{background:rgba(239,68,68,0.2);color:#F87171;}
-pre.ep-out{margin-top:12px;background:#060A13;border:1px solid var(--vx-line);border-radius:12px;padding:14px;font-size:12.5px;color:#51c672;overflow-x:auto;display:none;}
-"""
+            svg_play = json.dumps(icon("play"))
             body = f"""
-  <header class="vx-topbar"><div class="vx-topbar-in">
-    <a class="vx-brand" href="{self.docs_url}"><span class="vx-brand-mark">V</span><span>{self.title}</span><span class="vx-pill mono">v{self.version}</span></a>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="vx-pill" href="/openapi.json">/openapi.json</a>
-      <a class="vx-pill" href="/admin">Admin Panel</a>
-      <a class="vx-pill" href="/">← Dashboard</a>
+  <section class="hero" style="padding:36px 0 60px">
+    <div class="container">
+      <div class="hero-badge"><span class="dot"></span><span>OpenAPI 3.1.0 · {self.title} v{self.version}</span></div>
+      <h1 style="font-size:clamp(28px,4vw,42px);margin-bottom:10px">Interactive <span class="accent">API Reference.</span></h1>
+      <p class="hero-sub" style="margin-bottom:26px">Test live GET endpoints directly in the browser or inspect raw <a href="/openapi.json">/openapi.json</a>.</p>
+      <div id="ep-grid" class="bento-grid" style="text-align:left"></div>
     </div>
-  </div></header>
-  <main class="vx-wrap"><div id="list"></div></main>
+  </section>
   <script>
     const SPEC = {spec_json};
-    const list = document.getElementById('list');
+    const SVG_PLAY = {svg_play};
+    const grid = document.getElementById('ep-grid');
     let idx = 0;
     for (const [path, ops] of Object.entries(SPEC.paths || {{}})) {{
       for (const [method, info] of Object.entries(ops)) {{
         const id = 'out-' + (++idx);
         const canTry = method.toLowerCase() === 'get' && !path.includes('{{');
-        list.innerHTML += `<div class="vx-card"><div class="ep-head"><span class="m m-${{method}}">${{method}}</span><span class="mono" style="font-weight:600">${{path}}</span><span style="color:var(--vx-muted);font-size:13px;margin-left:auto">${{info.summary || ''}}</span>${{canTry ? `<button class="vx-btn" onclick="tryEp('${{path}}','${{id}}')">Try GET</button>` : ''}}</div><pre class="ep-out" id="${{id}}"></pre></div>`;
+        grid.innerHTML += `<article class="bento-card span-6" style="width:100%">
+          <div style="display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap">
+            <span class="m-badge m-${{method}}">${{method}}</span>
+            <code style="font-size:13.5px">${{path}}</code>
+            ${{canTry ? `<button class="btn btn-primary sm" style="margin-left:auto" onclick="tryEp('${{path}}','${{id}}')">${{SVG_PLAY}}<span>Try GET</span></button>` : ''}}
+          </div>
+          <p>${{info.summary || ''}}</p>
+          <div class="code-box" id="box-${{id}}" style="display:none"><pre><code id="${{id}}"></code></pre></div>
+        </article>`;
       }}
     }}
     async function tryEp(path, id) {{
+      document.getElementById('box-' + id).style.display = 'block';
       const el = document.getElementById(id);
-      el.style.display = 'block';
-      el.textContent = 'Loading...';
-      el.textContent = JSON.stringify(await (await fetch(path)).json(), null, 2);
+      const data = await (await fetch(path)).json();
+      const pretty = JSON.stringify(data, null, 2);
+      if (window.rubixoHighlight) window.rubixoHighlight(el, pretty, 'python');
+      else el.textContent = pretty;
     }}
   </script>"""
-            return Response(render_page(f"{self.title} — OpenAPI Docs", body, extra_css=extra_css), status=200)
+            return Response(render_page(f"{self.title} — OpenAPI", body, active_nav="docs", include_highlight=True), status=200)
 
     def add_namespace(self, ns: Namespace) -> None:
         self.namespaces.append(ns)

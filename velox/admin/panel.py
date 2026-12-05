@@ -1,4 +1,4 @@
-"""VexoStream-styled Obsidian Admin Dashboard & Full CRUD UI (Flask-Admin parity)."""
+"""Exact Rubixo Workbench-Styled Admin Panel (Zero Emoji, 100% Inline SVG)."""
 from __future__ import annotations
 
 import json as _json
@@ -7,7 +7,7 @@ from typing import Any
 from ..core.context import request
 from ..db.orm import Database, Model
 from ..http.response import Response, jsonify
-from ..ui.theme import render_page
+from ..ui.theme import icon, render_page
 
 
 class ModelView:
@@ -42,54 +42,75 @@ class AdminPanel:
                 }
                 for v in self.views
             ]
-            total_rows = sum(m["count"] for m in models_meta)
-            tabs_html = "".join(
-                f'<button class="vx-pill" data-slug="{m["slug"]}" onclick="selectModel(\'{m["slug"]}\')">'
-                f'{m["name"]} <span class="mono" style="color:var(--vx-cyan)">({m["count"]})</span></button>'
+            tree_btns = "".join(
+                f'<button type="button" class="wb-file" data-slug="{m["slug"]}" onclick="selectModel(\'{m["slug"]}\')">'
+                f'{icon("db")}<span>{m["name"]} ({m["count"]})</span></button>'
                 for m in models_meta
             )
             meta_json = _json.dumps(models_meta)
+            svg_plus = _json.dumps(icon("plus"))
+            svg_trash = _json.dumps(icon("trash"))
             body = f"""
-  <header class="vx-topbar"><div class="vx-topbar-in">
-    <a class="vx-brand" href="{self.url_prefix}"><span class="vx-brand-mark">V</span><span>{self.title}</span></a>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <span class="vx-pill"><span class="vx-dot"></span> Live ORM</span>
-      <a class="vx-pill" href="/docs">OpenAPI /docs</a>
-      <a class="vx-pill" href="/">← Dashboard</a>
-    </div>
-  </div></header>
-  <main class="vx-wrap">
-    <div class="vx-kpis">
-      <div class="vx-kpi"><div class="lbl">Models</div><div class="val">{len(models_meta)}</div></div>
-      <div class="vx-kpi"><div class="lbl">Total Records</div><div class="val" id="total-rows">{total_rows}</div></div>
-      <div class="vx-kpi"><div class="lbl">Typography</div><div class="val">Geist + Vazir</div></div>
-      <div class="vx-kpi"><div class="lbl">Framework</div><div class="val">Velox v1.0</div></div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">{tabs_html}</div>
-    <div class="vx-card" style="overflow-x:auto">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <input id="search-box" class="vx-input" placeholder="Search records..." oninput="renderTable()" />
-        <div id="create-form" style="display:flex;gap:8px;flex-wrap:wrap;flex:1"></div>
+  <section class="hero" style="padding:36px 0 60px">
+    <div class="container">
+      <div class="hero-badge"><span class="dot"></span><span>{self.title} · Live SQLite ORM</span></div>
+      <h1 style="font-size:clamp(28px,4vw,42px);margin-bottom:10px">Manage records <span class="accent">in real time.</span></h1>
+      <p class="hero-sub" style="margin-bottom:26px">Create, filter, inspect, and delete records across all registered Velox models.</p>
+
+      <div class="workbench reveal in" style="text-align:left">
+        <div class="wb-topbar">
+          <div class="wb-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div id="wb-title" class="wb-title">admin / models</div>
+          <button class="btn btn-ghost sm" type="button" onclick="refreshCurrent()">{icon("refresh")}<span>Refresh</span></button>
+        </div>
+        <div class="wb-body">
+          <aside class="wb-tree">
+            <div class="wb-tree-label">Models ({len(models_meta)})</div>
+            {tree_btns}
+          </aside>
+          <div class="wb-editor" style="display:flex;flex-direction:column">
+            <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="search-box" class="vx-in" placeholder="Filter records..." oninput="renderTable()" />
+              <div id="create-form" style="display:flex;gap:8px;flex-wrap:wrap;flex:1"></div>
+            </div>
+            <div style="overflow-x:auto;flex:1;min-height:240px">
+              <table class="vx-tbl"><thead id="tbl-head"></thead><tbody id="tbl-body"></tbody></table>
+            </div>
+            <div class="wb-status">
+              <div class="wb-status-left">
+                <span><b>●</b> Connected · SQLite</span>
+                <span id="wb-meta">0 rows</span>
+              </div>
+              <span class="lang-pill">Velox ORM</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <table class="vx-table"><thead id="tbl-head"></thead><tbody id="tbl-body"></tbody></table>
     </div>
-  </main>
+  </section>
   <script>
     const PREFIX = "{self.url_prefix}";
     const MODELS = {meta_json};
+    const SVG_PLUS = {svg_plus};
+    const SVG_TRASH = {svg_trash};
     let current = MODELS[0] ? MODELS[0].slug : null;
     let rows = [];
     async function selectModel(slug) {{
       current = slug;
-      document.querySelectorAll('[data-slug]').forEach(el => el.classList.toggle('active', el.dataset.slug === slug));
+      document.querySelectorAll('.wb-file[data-slug]').forEach(el => el.classList.toggle('active', el.dataset.slug === slug));
       const m = MODELS.find(x => x.slug === slug);
-      document.getElementById('create-form').innerHTML = m ? (m.columns.map(c => `<input class="vx-input" data-col="${{c}}" placeholder="${{c}}" />`).join('') + `<button class="vx-btn" onclick="createRow()">+ Add ${{m.name}}</button>`) : '';
+      document.getElementById('wb-title').textContent = m ? `admin / ${{m.name.toLowerCase()}}s` : 'admin';
+      document.getElementById('create-form').innerHTML = m
+        ? (m.columns.map(c => `<input class="vx-in" data-col="${{c}}" placeholder="${{c}}" />`).join('')
+          + `<button class="btn btn-primary sm" type="button" onclick="createRow()">${{SVG_PLUS}}<span>Add</span></button>`)
+        : '';
       await refreshCurrent();
     }}
     async function refreshCurrent() {{
       if (!current) return;
       const data = await fetch(`${{PREFIX}}/${{current}}`).then(r => r.json());
       rows = data.items || [];
+      document.getElementById('wb-meta').textContent = `${{rows.length}} record(s)`;
       renderTable();
     }}
     function renderTable() {{
@@ -97,14 +118,14 @@ class AdminPanel:
       const filtered = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
       if (!filtered.length) {{
         document.getElementById('tbl-head').innerHTML = '';
-        document.getElementById('tbl-body').innerHTML = '<tr><td style="color:var(--vx-muted)">No records found.</td></tr>';
+        document.getElementById('tbl-body').innerHTML = '<tr><td style="color:var(--text-3)">No records found.</td></tr>';
         return;
       }}
       const cols = Object.keys(filtered[0]);
-      document.getElementById('tbl-head').innerHTML = '<tr>' + cols.map(c => `<th>${{c}}</th>`).join('') + '<th>Actions</th></tr>';
+      document.getElementById('tbl-head').innerHTML = '<tr>' + cols.map(c => `<th>${{c}}</th>`).join('') + '<th>Action</th></tr>';
       document.getElementById('tbl-body').innerHTML = filtered.map(r =>
         '<tr>' + cols.map(c => `<td>${{r[c] ?? ''}}</td>`).join('') +
-        `<td><button class="vx-btn vx-btn-del" onclick="deleteRow(${{r.id}})">Delete</button></td></tr>`
+        `<td><button class="btn btn-danger sm" type="button" onclick="deleteRow(${{r.id}})">${{SVG_TRASH}}<span>Delete</span></button></td></tr>`
       ).join('');
     }}
     async function createRow() {{
@@ -120,7 +141,7 @@ class AdminPanel:
     }}
     if (current) selectModel(current);
   </script>"""
-            return Response(render_page(self.title, body), status=200)
+            return Response(render_page(self.title, body, active_nav="admin"), status=200)
 
     def add_view(self, view: ModelView) -> None:
         self.views.append(view)

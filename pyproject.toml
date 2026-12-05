@@ -30,4 +30,4 @@ velox = "velox.cli.main:main"
 include = ["velox*"]
 
 [tool.setuptools.package-data]
-velox = ["py.typed", "static/fonts/*.woff2"]
+velox = ["py.typed", "static/fonts/*.woff2", "static/css/*.css", "static/js/*.js"]

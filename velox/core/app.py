@@ -63,6 +63,22 @@ class Velox:
             )
 
         self.router.add("/_velox/fonts/<string:filename>", _serve_font, methods=["GET"], endpoint="velox_builtin_fonts")
+        static_root = Path(__file__).resolve().parent.parent / "static"
+
+        def _serve_css(filename: str) -> Response:
+            target = static_root / "css" / Path(filename).name
+            if not target.is_file():
+                return Response(b"Not found", status=404, content_type="text/plain")
+            return Response(target.read_bytes(), status=200, headers={"Cache-Control": "public, max-age=86400"}, content_type="text/css; charset=utf-8")
+
+        def _serve_js(filename: str) -> Response:
+            target = static_root / "js" / Path(filename).name
+            if not target.is_file():
+                return Response(b"Not found", status=404, content_type="text/plain")
+            return Response(target.read_bytes(), status=200, headers={"Cache-Control": "public, max-age=86400"}, content_type="application/javascript; charset=utf-8")
+
+        self.router.add("/_velox/css/<string:filename>", _serve_css, methods=["GET"], endpoint="velox_builtin_css")
+        self.router.add("/_velox/js/<string:filename>", _serve_js, methods=["GET"], endpoint="velox_builtin_js")
 
         _fav_svg = (
             b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'

@@ -1,5 +1,24 @@
-"""Shared VexoStream-inspired Obsidian Glass Design System & Bundled Font CSS for Velox."""
+"""Velox Built-in UI — Exact Rubixo Site Design System (Zero Emoji, 100% Inline SVG + Local Geist/Vazirmatn)."""
 from __future__ import annotations
+
+SVG_ICONS: dict[str, str] = {
+    "brand": '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l6.5 16L14 11h5L10.5 20"/><path d="M13 4l-2 6h5l-2.5 5"/></svg>',
+    "db": '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>',
+    "code": '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+    "shield": '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    "plus": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    "trash": '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>',
+    "refresh": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    "globe": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    "play": '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+    "layers": '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    "cpu": '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>',
+}
+
+
+def icon(name: str) -> str:
+    return SVG_ICONS.get(name, "")
+
 
 VELOX_THEME_CSS = """
 @font-face { font-family:'Geist'; src:url('/_velox/fonts/Geist-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
@@ -14,90 +33,66 @@ VELOX_THEME_CSS = """
 @font-face { font-family:'Vazirmatn'; src:url('/_velox/fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
 @font-face { font-family:'Vazirmatn'; src:url('/_velox/fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
 
-:root {
-  --vx-bg: #030509;
-  --vx-surf: rgba(12, 18, 31, 0.86);
-  --vx-surf-solid: #0B111E;
-  --vx-surf-hi: #131E33;
-  --vx-line: rgba(38, 53, 80, 0.78);
-  --vx-line-hi: rgba(59, 130, 246, 0.55);
-  --vx-blue: #2563EB;
-  --vx-blue-hi: #3B82F6;
-  --vx-cyan: #38BDF8;
-  --vx-green: #22C55E;
-  --vx-red: #EF4444;
-  --vx-text: #F8FAFC;
-  --vx-muted: #9BB0CE;
-  --vx-faint: #687D9E;
-  --vx-sans: 'Geist', 'Vazirmatn', system-ui, -apple-system, sans-serif;
-  --vx-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+.vx-mark {
+  width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #2563EB, #38BDF8); color: #fff;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  background:
-    radial-gradient(880px 440px at 14% -8%, rgba(37, 99, 235, 0.16), transparent 60%),
-    radial-gradient(640px 380px at 88% 0%, rgba(56, 189, 248, 0.09), transparent 55%),
-    var(--vx-bg);
-  color: var(--vx-text);
-  font-family: var(--vx-sans);
-  line-height: 1.58;
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
+.vx-in {
+  background: #070a10; border: 1px solid var(--border); color: var(--text);
+  padding: 8px 12px; border-radius: 9px; font-family: var(--font-sans); font-size: 13px; outline: none;
 }
-a { color: var(--vx-cyan); text-decoration: none; }
-code, pre, .mono { font-family: var(--vx-mono); }
-.vx-topbar {
-  position: sticky; top: 0; z-index: 40;
-  background: rgba(3, 5, 9, 0.84);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--vx-line);
-}
-.vx-topbar-in {
-  max-width: 1180px; margin: 0 auto; padding: 13px 20px;
-  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-}
-.vx-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; color: #fff; }
-.vx-brand-mark {
-  width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #2563EB, #38BDF8); color: #fff; font-weight: 800; font-size: 15px;
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
-}
-.vx-pill {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 99px;
-  font-size: 12.5px; font-weight: 600; color: var(--vx-muted);
-  background: var(--vx-surf); border: 1px solid var(--vx-line); transition: all .15s;
-}
-.vx-pill:hover, .vx-pill.active { color: #fff; border-color: var(--vx-line-hi); background: rgba(37, 99, 235, 0.2); }
-.vx-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--vx-green); box-shadow: 0 0 8px var(--vx-green); }
-.vx-wrap { max-width: 1180px; margin: 0 auto; padding: 26px 20px 84px; }
-.vx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
-.vx-kpi { background: var(--vx-surf); border: 1px solid var(--vx-line); border-radius: 16px; padding: 16px 18px; }
-.vx-kpi .lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vx-faint); }
-.vx-kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--vx-cyan); letter-spacing: -0.02em; }
-.vx-card { background: var(--vx-surf); border: 1px solid var(--vx-line); border-radius: 18px; padding: 20px 22px; margin-bottom: 16px; }
-.vx-card h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: 12px; }
-.vx-input {
-  background: #060A13; border: 1px solid var(--vx-line); color: var(--vx-text);
-  padding: 9px 13px; border-radius: 11px; font-family: var(--vx-sans); font-size: 13.5px; outline: none;
-}
-.vx-input:focus { border-color: var(--vx-blue-hi); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22); }
-.vx-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
-  background: linear-gradient(135deg, #2563EB, #1D4ED8); color: #fff; border: 1px solid #3B82F6;
-  padding: 9px 16px; border-radius: 11px; font-family: var(--vx-sans); font-size: 13px; font-weight: 600;
-}
-.vx-btn:hover { filter: brightness(1.08); }
-.vx-btn-del { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.38); color: #FCA5A5; padding: 5px 10px; font-size: 12px; }
-table.vx-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-table.vx-table th, table.vx-table td { text-align: start; padding: 11px 12px; border-bottom: 1px solid rgba(38,53,80,0.55); }
-table.vx-table th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--vx-faint); }
+.vx-in:focus { border-color: var(--blue); }
+table.vx-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.vx-tbl th, table.vx-tbl td { text-align: start; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+table.vx-tbl th { color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-family: var(--font-mono); }
+.btn-danger { background: rgba(239,68,68,0.14); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+.btn-danger:hover { background: rgba(239,68,68,0.24); border-color: rgba(239,68,68,0.55); }
+.m-badge { font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 7px; text-transform: uppercase; }
+.m-get { background: rgba(55,142,255,0.16); color: #60b0ff; }
+.m-post { background: rgba(81,198,114,0.16); color: #51c672; }
+.m-put, .m-patch { background: rgba(245,174,57,0.16); color: #f5ae39; }
+.m-delete { background: rgba(239,68,68,0.16); color: #f87171; }
 """
 
 
-def render_page(title: str, body_html: str, *, lang: str = "en", direction: str = "ltr", extra_css: str = "") -> str:
+def render_page(
+    title: str,
+    body_html: str,
+    *,
+    active_nav: str = "home",
+    lang: str = "en",
+    direction: str = "ltr",
+    extra_css: str = "",
+    include_highlight: bool = False,
+) -> str:
+    hl_tag = '<script src="/_velox/js/highlight.js"></script>' if include_highlight else ""
+    nav = f"""
+  <div class="nav-wrap">
+    <header class="nav-pill">
+      <a class="brand" href="/">
+        <span class="vx-mark">{icon("brand")}</span>
+        <span>Velox</span>
+        <span class="brand-tag">v1.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/" class="{'active' if active_nav == 'home' else ''}">Overview</a>
+        <a href="/admin" class="{'active' if active_nav == 'admin' else ''}">Admin</a>
+        <a href="/docs" class="{'active' if active_nav == 'docs' else ''}">OpenAPI</a>
+        <a href="/openapi.json">Schema</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-secondary sm" href="/?lang={'en' if lang == 'fa' else 'fa'}">{icon("globe")}<span>{'EN' if lang == 'fa' else 'FA'}</span></a>
+      </div>
+    </header>
+  </div>"""
     return (
-        f'<!doctype html><html lang="{lang}" dir="{direction}"><head>'
+        f'<!DOCTYPE html><html lang="{lang}" dir="{direction}"><head>'
         f'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>{title}</title><style>{VELOX_THEME_CSS}{extra_css}</style></head>'
-        f'<body>{body_html}</body></html>'
+        f'<title>{title}</title>'
+        f'<link rel="icon" href="/favicon.ico">'
+        f'<link rel="stylesheet" href="/_velox/css/tokens.css">'
+        f'<link rel="stylesheet" href="/_velox/css/layout.css">'
+        f'<link rel="stylesheet" href="/_velox/css/components.css">'
+        f'<style>{VELOX_THEME_CSS}{extra_css}</style></head>'
+        f'<body>{nav}<main>{body_html}</main>{hl_tag}</body></html>'
     )
