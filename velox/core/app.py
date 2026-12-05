@@ -64,6 +64,18 @@ class Velox:
 
         self.router.add("/_velox/fonts/<string:filename>", _serve_font, methods=["GET"], endpoint="velox_builtin_fonts")
 
+        _fav_svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            b'<rect width="64" height="64" rx="16" fill="#05070B"/>'
+            b'<path d="M14 14l16 36 8-20h12L30 50" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
+            b'</svg>'
+        )
+
+        def _serve_favicon() -> Response:
+            return Response(_fav_svg, status=200, headers={"Cache-Control": "public, max-age=86400"}, content_type="image/svg+xml")
+
+        self.router.add("/favicon.ico", _serve_favicon, methods=["GET"], endpoint="velox_builtin_favicon")
+
     @property
     def secret_key(self) -> str:
         return str(self.config["SECRET_KEY"])
@@ -271,6 +283,79 @@ class Velox:
         return VeloxTestClient(self)
 
     def run(self, host: str = "127.0.0.1", port: int = 8000) -> None:
-        print(f" * Velox running on http://{host}:{port} (CTRL+C to quit)")
-        with make_server(host, port, self) as httpd:
+        import time as _time
+        from wsgiref.simple_server import WSGIRequestHandler
+
+        _RESET = "\033[0m"
+        _DIM = "\033[2m"
+        _BOLD = "\033[1m"
+        _CYAN = "\033[96m"
+        _BLUE = "\033[94m"
+        _GREEN = "\033[92m"
+        _YELLOW = "\033[93m"
+        _RED = "\033[91m"
+
+        def _fmt_size(n: int) -> str:
+            if n >= 1024 * 1024:
+                return f"{n / (1024 * 1024):.1f} MB"
+            if n >= 1024:
+                return f"{n / 1024:.1f} KB"
+            return f"{n} B"
+
+        method_colors = {
+            "GET": _CYAN,
+            "POST": _GREEN,
+            "PUT": _YELLOW,
+            "PATCH": _YELLOW,
+            "DELETE": _RED,
+            "OPTIONS": _DIM,
+        }
+
+        class _VeloxHandler(WSGIRequestHandler):
+            def handle(self) -> None:
+                self._vx_t0 = _time.perf_counter()
+                super().handle()
+
+            def log_message(self, format: str, *args: Any) -> None:
+                # Suppress ugly default Apache-style wsgiref log line
+                pass
+
+            def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+                t0 = getattr(self, "_vx_t0", _time.perf_counter())
+                ms = (_time.perf_counter() - t0) * 1000.0
+                ts = _time.strftime("%H:%M:%S")
+                method = getattr(self, "command", "GET") or "GET"
+                path = getattr(self, "path", "/") or "/"
+                try:
+                    status_int = int(code)
+                except Exception:
+                    status_int = 200
+                try:
+                    size_str = _fmt_size(int(size))
+                except Exception:
+                    size_str = str(size)
+
+                m_col = method_colors.get(method.upper(), _BLUE)
+                s_col = _GREEN if status_int < 300 else (_CYAN if status_int < 400 else (_YELLOW if status_int < 500 else _RED))
+                ms_col = _GREEN if ms < 25 else (_YELLOW if ms < 150 else _RED)
+                print(
+                    f"{_DIM}{ts}{_RESET} {_DIM}│{_RESET} "
+                    f"{m_col}{_BOLD}{method:<6}{_RESET} {_DIM}│{_RESET} "
+                    f"{s_col}{_BOLD}{status_int:<3}{_RESET} {_DIM}│{_RESET} "
+                    f"{ms_col}{ms:6.2f} ms{_RESET} {_DIM}│{_RESET} "
+                    f"{_DIM}{size_str:>8}{_RESET} {_DIM}│{_RESET} {path}",
+                    flush=True,
+                )
+
+        mode = "Development (Debug)" if self.debug else "Production"
+        route_count = len(self.router.routes)
+        print(
+            f"\n  {_BLUE}{_BOLD}VELOX{_RESET} {_CYAN}v1.0.0{_RESET}  {_DIM}·  Unified WSGI + ASGI Engine{_RESET}\n"
+            f"  {_DIM}──────────────────────────────────────────────────{_RESET}\n"
+            f"  {_DIM}Local  :{_RESET} {_CYAN}http://{host}:{port}{_RESET}\n"
+            f"  {_DIM}Mode   :{_RESET} {mode}\n"
+            f"  {_DIM}Routes :{_RESET} {route_count} registered  {_DIM}·  Press CTRL+C to stop{_RESET}\n",
+            flush=True,
+        )
+        with make_server(host, port, self, handler_class=_VeloxHandler) as httpd:
             httpd.serve_forever()
