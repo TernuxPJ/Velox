@@ -1,6 +1,7 @@
 """Interactive HTML Debug Toolbar & Request Profiler (Flask-DebugToolbar parity)."""
 from __future__ import annotations
 
+import gzip
 import time
 from typing import Any
 
@@ -25,6 +26,16 @@ class DebugToolbar:
             ctype = next((v for k, v in resp.headers.items() if k.lower() == "content-type"), "")
             if "text/html" not in ctype.lower():
                 return resp
+
+            enc_key = next((k for k in resp.headers if k.lower() == "content-encoding"), None)
+            enc_val = resp.headers[enc_key].lower() if enc_key else ""
+            is_gzip = enc_val == "gzip"
+            if enc_val and not is_gzip:
+                return resp
+
+            raw_bytes = gzip.decompress(resp.body) if is_gzip else resp.body
+            html = raw_bytes.decode("utf-8", errors="replace")
+
             ms = (time.perf_counter() - getattr(req, "_velox_t0", time.perf_counter())) * 1000.0
             db = app.extensions.get("db")
             queries = getattr(db, "query_count", 0)
@@ -35,6 +46,9 @@ class DebugToolbar:
                 f'<strong style="color:#38BDF8">VELOX</strong> · {req.method} {req.path} · '
                 f'{resp.status_code} · {ms:.2f}ms · SQL:{queries}</div>'
             )
-            html = resp.text
-            resp.body = (html.replace("</body>", f"{bar}</body>") if "</body>" in html else html + bar).encode("utf-8")
+            injected = (html.replace("</body>", f"{bar}</body>") if "</body>" in html else html + bar).encode("utf-8")
+            resp.body = gzip.compress(injected) if is_gzip else injected
+            for k in list(resp.headers):
+                if k.lower() == "content-length":
+                    resp.headers[k] = str(len(resp.body))
             return resp
