@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.0-2563EB?style=for-the-badge" alt="Version" />
+  <img src="https://img.shields.io/badge/version-2.0.0-2563EB?style=for-the-badge" alt="Version" />
   <img src="https://img.shields.io/badge/python-3.10%2B-38BDF8?style=for-the-badge" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/subsystems-18%20built--in-0EA5E9?style=for-the-badge" alt="18 Subsystems" />
   <img src="https://img.shields.io/badge/dependencies-0%20required-22C55E?style=for-the-badge" alt="Zero Dependencies" />
