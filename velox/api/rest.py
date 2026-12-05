@@ -1,4 +1,4 @@
-"""OpenAPI 3.1 REST API Toolkit + Interactive Obsidian Docs UI."""
+"""OpenAPI 3.1 REST API Toolkit + VexoStream-Styled Interactive /docs UI."""
 from __future__ import annotations
 
 import json
@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from ..http.response import Response, jsonify
+from ..ui.theme import render_page
 
 
 class Resource:
@@ -48,34 +49,23 @@ class API:
         @app.get(self.docs_url, endpoint="velox_api_docs")
         def _docs():
             spec_json = json.dumps(self.openapi_spec())
-            html = f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{self.title} — OpenAPI Docs</title>
-<style>
-  :root {{ --bg:#030508; --card:#0A0F1A; --line:#1E2C47; --text:#F8FAFC; --muted:#9BB0CE; }}
-  * {{ box-sizing:border-box; margin:0; padding:0; }}
-  body {{ background:var(--bg); color:var(--text); font-family:Inter,system-ui,sans-serif; padding:32px 18px; }}
-  .wrap {{ max-width:960px; margin:0 auto; }}
-  h1 {{ font-size:28px; margin-bottom:6px; }}
-  .sub {{ color:var(--muted); margin-bottom:24px; font-size:14px; }}
-  .ep {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:12px; }}
-  .ep-head {{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }}
-  .m {{ font-family:ui-monospace,monospace; font-size:12px; font-weight:700; padding:4px 10px; border-radius:8px; text-transform:uppercase; }}
-  .m-get {{ background:rgba(37,99,235,0.2); color:#60A5FA; }}
-  .m-post {{ background:rgba(34,197,94,0.2); color:#4ADE80; }}
-  .m-put, .m-patch {{ background:rgba(245,158,11,0.2); color:#FBBF24; }}
-  .m-delete {{ background:rgba(239,68,68,0.2); color:#F87171; }}
-  .path {{ font-family:ui-monospace,monospace; font-size:14px; font-weight:600; }}
-  .sum {{ color:var(--muted); font-size:13px; margin-left:auto; }}
-  .try-btn {{ background:#2563EB; color:#fff; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; }}
-  pre {{ margin-top:10px; background:#060911; border:1px solid var(--line); border-radius:10px; padding:12px; font-family:ui-monospace,monospace; font-size:12px; color:#51c672; overflow-x:auto; display:none; }}
-</style></head>
-<body>
-  <div class="wrap">
-    <h1>⚡ {self.title} <small style="color:#38BDF8;font-size:15px">v{self.version}</small></h1>
-    <p class="sub">OpenAPI 3.1 interactive reference · <a style="color:#38BDF8" href="/openapi.json">/openapi.json</a> · <a style="color:#38BDF8" href="/admin">/admin</a></p>
-    <div id="list"></div>
-  </div>
+            extra_css = """
+.ep-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.m{font-family:var(--vx-mono);font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:8px;text-transform:uppercase;}
+.m-get{background:rgba(37,99,235,0.22);color:#60A5FA;} .m-post{background:rgba(34,197,94,0.2);color:#4ADE80;}
+.m-put,.m-patch{background:rgba(245,158,11,0.2);color:#FBBF24;} .m-delete{background:rgba(239,68,68,0.2);color:#F87171;}
+pre.ep-out{margin-top:12px;background:#060A13;border:1px solid var(--vx-line);border-radius:12px;padding:14px;font-size:12.5px;color:#51c672;overflow-x:auto;display:none;}
+"""
+            body = f"""
+  <header class="vx-topbar"><div class="vx-topbar-in">
+    <a class="vx-brand" href="{self.docs_url}"><span class="vx-brand-mark">V</span><span>{self.title}</span><span class="vx-pill mono">v{self.version}</span></a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="vx-pill" href="/openapi.json">/openapi.json</a>
+      <a class="vx-pill" href="/admin">Admin Panel</a>
+      <a class="vx-pill" href="/">← Dashboard</a>
+    </div>
+  </div></header>
+  <main class="vx-wrap"><div id="list"></div></main>
   <script>
     const SPEC = {spec_json};
     const list = document.getElementById('list');
@@ -84,7 +74,7 @@ class API:
       for (const [method, info] of Object.entries(ops)) {{
         const id = 'out-' + (++idx);
         const canTry = method.toLowerCase() === 'get' && !path.includes('{{');
-        list.innerHTML += `<div class="ep"><div class="ep-head"><span class="m m-${{method}}">${{method}}</span><span class="path">${{path}}</span><span class="sum">${{info.summary || ''}}</span>${{canTry ? `<button class="try-btn" onclick="tryEp('${{path}}','${{id}}')">Try GET</button>` : ''}}</div><pre id="${{id}}"></pre></div>`;
+        list.innerHTML += `<div class="vx-card"><div class="ep-head"><span class="m m-${{method}}">${{method}}</span><span class="mono" style="font-weight:600">${{path}}</span><span style="color:var(--vx-muted);font-size:13px;margin-left:auto">${{info.summary || ''}}</span>${{canTry ? `<button class="vx-btn" onclick="tryEp('${{path}}','${{id}}')">Try GET</button>` : ''}}</div><pre class="ep-out" id="${{id}}"></pre></div>`;
       }}
     }}
     async function tryEp(path, id) {{
@@ -93,9 +83,8 @@ class API:
       el.textContent = 'Loading...';
       el.textContent = JSON.stringify(await (await fetch(path)).json(), null, 2);
     }}
-  </script>
-</body></html>"""
-            return Response(html, status=200)
+  </script>"""
+            return Response(render_page(f"{self.title} — OpenAPI Docs", body, extra_css=extra_css), status=200)
 
     def add_namespace(self, ns: Namespace) -> None:
         self.namespaces.append(ns)

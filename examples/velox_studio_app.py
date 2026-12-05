@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from velox.ui.theme import VELOX_THEME_CSS
 from velox import (
     API, AdminPanel, CORS, Cache, Column, Compress, DataRequired, Database, DebugToolbar,
     Form, I18n, JWTManager, Length, Mail, Message, Model, ModelView, Namespace,
@@ -154,9 +155,10 @@ def create_app() -> Velox:
 <html lang="{lang}" dir="{direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <style>
+{VELOX_THEME_CSS}
   :root {{ --bg:#030508; --surf:#0A0F1A; --surf2:#111A2B; --line:#1E2C47; --blue:#2563EB; --cyan:#38BDF8; --text:#F8FAFC; --muted:#9BB0CE; }}
   * {{ box-sizing:border-box; margin:0; padding:0; }}
-  body {{ background:var(--bg); color:var(--text); font-family:Inter,Vazirmatn,system-ui,sans-serif; padding:28px 18px 80px; }}
+  body {{ background:var(--bg); color:var(--text); font-family:var(--vx-sans); padding:28px 18px 80px; }}
   .wrap {{ max-width:1080px; margin:0 auto; }}
   .nav {{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--surf); border:1px solid var(--line); border-radius:16px; padding:14px 20px; margin-bottom:22px; }}
   .brand {{ font-weight:800; font-size:18px; }} .brand span {{ color:var(--cyan); }}

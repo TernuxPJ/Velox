@@ -44,6 +44,25 @@ class Velox:
         self._before_request: list[Callable[..., Any]] = []
         self._after_request: list[Callable[..., Any]] = []
         self._error_handlers: dict[int, Callable[..., Any]] = {}
+        self._register_builtin_font_route()
+
+    def _register_builtin_font_route(self) -> None:
+        fonts_dir = Path(__file__).resolve().parent.parent / "static" / "fonts"
+
+        def _serve_font(filename: str) -> Response:
+            safe = Path(filename).name
+            target = fonts_dir / safe
+            if not target.is_file():
+                return Response(b"Font not found", status=404, content_type="text/plain")
+            ctype = "font/woff2" if safe.endswith(".woff2") else "font/ttf"
+            return Response(
+                target.read_bytes(),
+                status=200,
+                headers={"Cache-Control": "public, max-age=31536000, immutable"},
+                content_type=ctype,
+            )
+
+        self.router.add("/_velox/fonts/<string:filename>", _serve_font, methods=["GET"], endpoint="velox_builtin_fonts")
 
     @property
     def secret_key(self) -> str:
