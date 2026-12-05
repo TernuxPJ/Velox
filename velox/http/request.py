@@ -1,0 +1,99 @@
+"""Unified WSGI & ASGI Request object."""
+from __future__ import annotations
+
+import json
+from http.cookies import SimpleCookie
+from typing import Any
+from urllib.parse import parse_qs
+
+
+class Request:
+    """Incoming HTTP request with lazy JSON, form, query, and cookie parsing."""
+
+    def __init__(
+        self,
+        method: str = "GET",
+        path: str = "/",
+        query_string: str = "",
+        headers: dict[str, str] | None = None,
+        body: bytes = b"",
+        remote_addr: str = "127.0.0.1",
+        scheme: str = "http",
+    ):
+        self.method = method.upper()
+        self.path = path or "/"
+        self.query_string = query_string
+        self.headers = {k.lower(): v for k, v in (headers or {}).items()}
+        self.data = body
+        self.remote_addr = self.headers.get("x-forwarded-for", remote_addr).split(",")[0].strip()
+        self.scheme = scheme
+        self.view_args: dict[str, Any] = {}
+        self.endpoint: str | None = None
+        self.session: dict[str, Any] = {}
+        self._json_cache: Any = None
+        self._json_loaded = False
+
+    @property
+    def args(self) -> dict[str, str]:
+        parsed = parse_qs(self.query_string, keep_blank_values=True)
+        return {k: v[0] if v else "" for k, v in parsed.items()}
+
+    @property
+    def cookies(self) -> dict[str, str]:
+        jar = SimpleCookie()
+        raw = self.headers.get("cookie", "")
+        if raw:
+            jar.load(raw)
+        return {k: m.value for k, m in jar.items()}
+
+    @property
+    def content_type(self) -> str:
+        return self.headers.get("content-type", "")
+
+    @property
+    def form(self) -> dict[str, str]:
+        if "application/x-www-form-urlencoded" in self.content_type:
+            parsed = parse_qs(self.data.decode("utf-8", errors="replace"), keep_blank_values=True)
+            return {k: v[0] if v else "" for k, v in parsed.items()}
+        return {}
+
+    def get_json(self, silent: bool = True) -> Any:
+        if not self._json_loaded:
+            self._json_loaded = True
+            if self.data:
+                try:
+                    self._json_cache = json.loads(self.data.decode("utf-8"))
+                except Exception:
+                    if not silent:
+                        raise
+                    self._json_cache = None
+        return self._json_cache
+
+    @property
+    def json(self) -> Any:
+        return self.get_json(silent=True)
+
+    def get_header(self, name: str, default: str = "") -> str:
+        return self.headers.get(name.lower(), default)
+
+    @classmethod
+    def from_wsgi(cls, environ: dict[str, Any]) -> "Request":
+        headers: dict[str, str] = {}
+        for k, v in environ.items():
+            if k.startswith("HTTP_"):
+                headers[k[5:].replace("_", "-").lower()] = str(v)
+        if "CONTENT_TYPE" in environ and environ["CONTENT_TYPE"]:
+            headers["content-type"] = str(environ["CONTENT_TYPE"])
+        if "CONTENT_LENGTH" in environ and environ["CONTENT_LENGTH"]:
+            headers["content-length"] = str(environ["CONTENT_LENGTH"])
+        length = int(environ.get("CONTENT_LENGTH") or 0)
+        body = environ["wsgi.input"].read(length) if length > 0 and "wsgi.input" in environ else b""
+        return cls(
+            method=environ.get("REQUEST_METHOD", "GET"),
+            path=environ.get("PATH_INFO", "/"),
+            query_string=environ.get("QUERY_STRING", ""),
+            headers=headers,
+            body=body,
+            remote_addr=environ.get("REMOTE_ADDR", "127.0.0.1"),
+            scheme=environ.get("wsgi.url_scheme", "http"),
+        )

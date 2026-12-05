@@ -1,0 +1,96 @@
+"""Memory & File TTL Cache with @cache.cached decorator (CacheLib / Flask-Caching parity)."""
+from __future__ import annotations
+
+import functools
+import hashlib
+import json
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+
+class MemoryCache:
+    def __init__(self, default_timeout: int = 300):
+        self.default_timeout = default_timeout
+        self._store: dict[str, tuple[float, Any]] = {}
+
+    def set(self, key: str, value: Any, timeout: int | None = None) -> None:
+        ttl = self.default_timeout if timeout is None else timeout
+        exp = float("inf") if ttl <= 0 else time.monotonic() + ttl
+        self._store[key] = (exp, value)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        entry = self._store.get(key)
+        if not entry:
+            return default
+        exp, val = entry
+        if time.monotonic() > exp:
+            self._store.pop(key, None)
+            return default
+        return val
+
+    def delete(self, key: str) -> None:
+        self._store.pop(key, None)
+
+    def clear(self) -> None:
+        self._store.clear()
+
+
+class FileCache:
+    def __init__(self, directory: str | Path, default_timeout: int = 300):
+        self.dir = Path(directory)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.default_timeout = default_timeout
+
+    def _path(self, key: str) -> Path:
+        h = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        return self.dir / f"{h}.json"
+
+    def set(self, key: str, value: Any, timeout: int | None = None) -> None:
+        ttl = self.default_timeout if timeout is None else timeout
+        exp = 0 if ttl <= 0 else time.time() + ttl
+        self._path(key).write_text(json.dumps({"exp": exp, "val": value}), encoding="utf-8")
+
+    def get(self, key: str, default: Any = None) -> Any:
+        p = self._path(key)
+        if not p.is_file():
+            return default
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if data["exp"] and time.time() > data["exp"]:
+            p.unlink(missing_ok=True)
+            return default
+        return data["val"]
+
+    def delete(self, key: str) -> None:
+        self._path(key).unlink(missing_ok=True)
+
+
+class Cache:
+    def __init__(self, app: Any = None, *, backend: Any = None, default_timeout: int = 300):
+        self.backend = backend or MemoryCache(default_timeout=default_timeout)
+        self.default_timeout = default_timeout
+        if app is not None:
+            app.extensions["cache"] = self
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.backend.get(key, default)
+
+    def set(self, key: str, value: Any, timeout: int | None = None) -> None:
+        self.backend.set(key, value, timeout=timeout)
+
+    def delete(self, key: str) -> None:
+        self.backend.delete(key)
+
+    def cached(self, timeout: int | None = None, key_prefix: str = "view"):
+        def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+            @functools.wraps(fn)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                key = f"{key_prefix}:{fn.__name__}:{args}:{sorted(kwargs.items())}"
+                hit = self.get(key)
+                if hit is not None:
+                    return hit
+                val = fn(*args, **kwargs)
+                self.set(key, val, timeout=timeout)
+                return val
+            return wrapper
+        return decorator

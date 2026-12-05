@@ -1,0 +1,104 @@
+:root {
+  --bg: #04060a;
+  --panel: #0b0d13;
+  --code-bg: #070a10;
+  --well: #12151c;
+  --well-2: #1c1f27;
+  --line: #20232a;
+  --line-2: #2c313c;
+  --text: #f4f5f8;
+  --text-2: #abaeb6;
+  --text-3: #777a83;
+
+  --blue: #378eff;
+  --blue-hover: #4ca1ff;
+  --link: #60b0ff;
+  --green: #51c672;
+  --amber: #f5ae39;
+  --red: #f85452;
+  --purple: #c084fc;
+  --orange: #fa8927;
+  --cyan: #38bdf8;
+
+  --font-sans: 'Geist', 'Vazirmatn', 'NotoSansArabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --fade-dur: 0.42s;
+  --color-dur: 0.24s;
+  --ease: ease-in-out;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --max-w: 1080px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.62;
+  overflow-x: hidden;
+  animation: pageFadeIn var(--fade-dur) var(--ease);
+}
+
+@keyframes pageFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(880px 440px at 50% -110px, rgba(55, 142, 255, 0.14), transparent 70%),
+    radial-gradient(620px 360px at 50% 100%, rgba(81, 198, 114, 0.05), transparent 70%);
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+  transition: color var(--color-dur) var(--ease), background-color var(--color-dur) var(--ease), border-color var(--color-dur) var(--ease);
+}
+a:hover { color: var(--blue-hover); }
+
+code, pre { font-family: var(--font-mono); }
+
+::selection {
+  background: rgba(55, 142, 255, 0.28);
+  color: var(--text);
+}
+
+.scroll-progress {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--blue);
+  opacity: 0.85;
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 120;
+  pointer-events: none;
+  transition: opacity var(--color-dur) var(--ease);
+}
+
+/* Enforce local Geist & Geist Mono across every text element */
+html, body, button, input, select, textarea, a, p, h1, h2, h3, h4, span, li {
+  font-family: var(--font-sans);
+}
+code, pre, pre code, .code-line, .code-line span, .wb-title, .wb-file, .wb-status, .lang-pill, .install-bar, .install-bar span, .chip, .step-num, .brand-tag, .section-kicker {
+  font-family: var(--font-mono) !important;
+}

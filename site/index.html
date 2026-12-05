@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Velox v1.0 — Unified WSGI &amp; ASGI Python Web Framework</title>
+  <meta name="description" content="Velox unifies 18 core Python web framework subsystems (WSGI + ASGI, ORM, OpenAPI 3.1, JWT, Security, Templates, Realtime, Admin, Cache, Tasks, CLI) in one zero-dependency package.">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <meta property="og:image" content="./assets/icon-512.png">
+  <link rel="preload" href="./fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/Geist-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/GeistMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./css/fonts.css">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+</head>
+<body>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <div class="nav-wrap">
+    <header class="nav-pill">
+      <a class="brand" href="./">
+        <img src="./assets/icon-128.png" alt="Velox icon">
+        <span>Velox</span>
+        <span class="brand-tag">v1.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="./" class="active">Overview</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#modules">18 Modules</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-secondary sm" href="https://github.com/TernuxPJ/Velox" target="_blank" rel="noopener"><span>GitHub</span></a>
+        <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      </div>
+    </header>
+    <nav class="mobile-drawer" aria-label="Mobile">
+      <a href="./" class="active">Overview</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#modules">18 Modules</a>
+    </nav>
+  </div>
+
+  <main>
+  <section class="hero">
+    <div class="container">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        <span>v1.0 · Unified WSGI + ASGI Python Web Framework</span>
+      </div>
+      <h1>Build Python web apps &amp; APIs <span class="accent">at full speed.</span></h1>
+      <p class="hero-sub">
+        Velox is an all-in-one zero-dependency Python 3.10+ framework unifying 18 production subsystems — WSGI/ASGI routing, templates, security, JWT/RBAC auth, SQLite ORM, OpenAPI 3.1, real-time rooms, forms, admin, i18n, cache, sessions, mail, tasks, debug toolbar, and CLI.
+      </p>
+
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#quickstart"><span>Get Started</span></a>
+        <a class="btn btn-secondary" href="#modules"><span>Explore 18 Modules</span></a>
+        <a class="btn btn-ghost" href="https://github.com/TernuxPJ/Velox" target="_blank" rel="noopener"><span>View on GitHub</span></a>
+      </div>
+
+      <div class="install-bar">
+        <span class="prompt">$</span>
+        <span class="cmd"><span class="kw">pip</span> install <span class="flag">-U</span> <span class="url">git+https://github.com/TernuxPJ/Velox.git</span></span>
+        <button class="btn btn-ghost sm" type="button" data-copy="pip install -U git+https://github.com/TernuxPJ/Velox.git"><span>Copy</span></button>
+      </div>
+
+      <div class="workbench reveal in">
+        <div class="wb-topbar">
+          <div class="wb-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div id="wb-title" class="wb-title">examples/app_async.py</div>
+          <button id="wb-copy" class="btn btn-ghost sm" type="button" data-copy=""><span>Copy Code</span></button>
+        </div>
+        <div class="wb-body">
+          <aside class="wb-tree" aria-label="Code examples">
+            <div class="wb-tree-label">Workspace (8)</div>
+            <button type="button" class="wb-file active" data-file="app_async.py"><span>app_async.py</span></button>
+            <button type="button" class="wb-file" data-file="auth_jwt.py"><span>auth_jwt.py</span></button>
+            <button type="button" class="wb-file" data-file="orm_api.py"><span>orm_api.py</span></button>
+            <button type="button" class="wb-file" data-file="security.py"><span>security.py</span></button>
+            <button type="button" class="wb-file" data-file="templates.py"><span>templates.py</span></button>
+            <button type="button" class="wb-file" data-file="realtime.py"><span>realtime.py</span></button>
+            <button type="button" class="wb-file" data-file="admin_forms.py"><span>admin_forms.py</span></button>
+            <button type="button" class="wb-file" data-file="tasks_cache.py"><span>tasks_cache.py</span></button>
+          </aside>
+          <div class="wb-editor">
+            <pre><code id="wb-code"></code></pre>
+            <div class="wb-status">
+              <div class="wb-status-left">
+                <span><b>●</b> UTF-8 · LF</span>
+                <span id="wb-meta">velox.core · WSGI 1.0 + ASGI 3.0</span>
+              </div>
+              <span class="lang-pill">Python 3.10+</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture" class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="section-kicker">Architecture</div>
+        <h2 class="section-title">Everything you need in one cohesive package</h2>
+        <p class="section-desc">Zero version mismatches, zero external runtime dependencies, and one clean Pythonic API across sync WSGI and async ASGI.</p>
+      </div>
+      <div class="bento-grid">
+        <article class="bento-card span-6 reveal">
+          <h3>Dual WSGI &amp; ASGI Core</h3>
+          <p>Run synchronous or <code>async def</code> handlers seamlessly with typed URL parameters, <code>Blueprint</code> modules, <code>signals</code>, and <code>VeloxTestClient</code>.</p>
+        </article>
+        <article class="bento-card span-6 reveal">
+          <h3>Hardened Security &amp; Auth</h3>
+          <p>Built-in <code>CORS</code>, CSP/HSTS <code>SecurityHeaders</code>, sliding-window <code>RateLimiter</code>, <code>CSRFProtect</code>, <code>PasswordHasher</code>, HS256 <code>JWTManager</code>, and <code>@roles_required</code>.</p>
+        </article>
+        <article class="bento-card span-6 reveal">
+          <h3>ORM, Migrations &amp; OpenAPI 3.1</h3>
+          <p>Declarative SQLite <code>Model</code> ORM, versioned <code>MigrationManager</code>, <code>Schema</code> validation, <code>MongoAdapter</code>, and instant <code>/openapi.json</code> + <code>/docs</code>.</p>
+        </article>
+        <article class="bento-card span-6 reveal">
+          <h3>Full-Stack Batteries Included</h3>
+          <p>Template inheritance with auto-escaping, <code>Realtime</code> event rooms, <code>AdminPanel</code>, <code>Form</code> validators, RTL-aware <code>I18n</code>, <code>Cache</code>, <code>Mail</code>, <code>TaskQueue</code>, and <code>DebugToolbar</code>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart" class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="section-kicker">Quickstart</div>
+        <h2 class="section-title">Up and running in 30 seconds</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card reveal">
+          <div class="step-num">01</div>
+          <h3>Install Velox</h3>
+          <p>Install directly from GitHub with zero mandatory dependencies.</p>
+          <div class="code-box"><pre><code data-lang="bash">pip install -U git+https://github.com/TernuxPJ/Velox.git</code></pre></div>
+        </div>
+        <div class="step-card reveal">
+          <div class="step-num">02</div>
+          <h3>Create Your App</h3>
+          <p>Import everything cleanly from the unified <code>velox</code> namespace.</p>
+          <div class="code-box"><pre><code data-lang="python">from velox import Velox, CORS, jsonify
+app = Velox(__name__, debug=True)
+CORS(app)</code></pre></div>
+        </div>
+        <div class="step-card reveal">
+          <div class="step-num">03</div>
+          <h3>Define Routes &amp; Run</h3>
+          <p>Serve sync or async endpoints and inspect live docs at <code>/docs</code>.</p>
+          <div class="code-box"><pre><code data-lang="python">@app.get("/hello/&lt;slug:name&gt;")
+async def hello(name: str):
+    return jsonify({"hello": name})</code></pre></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="modules" class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="section-kicker">Subsystems</div>
+        <h2 class="section-title">All 18 built-in <code>velox.*</code> modules</h2>
+      </div>
+      <div class="bento-grid">
+        <article class="bento-card span-4 reveal"><h3><code>velox.core</code></h3><p>WSGI + ASGI app engine, typed Router, Blueprint, Signals, Timed Signing, VeloxTestClient.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.http</code></h3><p>Request, Response, StreamingResponse, jsonify, redirect, send_file, Gzip Compress.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.templates</code></h3><p>Markup auto-escaping, filters, {% if %}, {% for %}, {% extends %}/{% block %} inheritance.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.security</code></h3><p>CORS, CSP/HSTS SecurityHeaders, sliding-window RateLimiter, PasswordHasher, CSRFProtect.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.auth</code></h3><p>Pure-Python HS256 JWTManager, session LoginManager, UserMixin, @roles_required RBAC.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.db</code></h3><p>SQLite ORM (Database/Model/Column), MigrationManager, Schema validator, MongoAdapter.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.api</code></h3><p>Class-based Resource &amp; Namespace with auto-generated OpenAPI 3.1 (/openapi.json) &amp; /docs.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.realtime</code></h3><p>WebSocket/Socket.IO-style event &amp; room broker (on, emit, join_room, leave_room).</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.forms</code></h3><p>Declarative Form, typed fields, DataRequired/Email/Length/NumberRange/EqualTo validators.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.admin</code></h3><p>Auto-generated dark Obsidian AdminPanel and ModelView CRUD endpoints.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.i18n</code></h3><p>Translation catalogs (gettext/_), currency formatting, automatic RTL detection (fa, ar, he).</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.assets</code></h3><p>AssetManager &amp; Bundle CSS/JS concatenation, minification, and SHA-256 cache busting.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.cache</code></h3><p>MemoryCache, FileCache, TTL expiry, and @cache.cached() decorator.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.session</code></h3><p>Server-side and signed-cookie SessionManager with automatic cookie lifecycle.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.mail</code></h3><p>SMTP Mail + Message sender with built-in testing outbox.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.tasks</code></h3><p>Interval Scheduler and thread-pool TaskQueue with job status &amp; result tracking.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.debug</code></h3><p>Interactive floating Obsidian DebugToolbar with latency &amp; SQL query counter.</p></article>
+        <article class="bento-card span-4 reveal"><h3><code>velox.cli</code></h3><p>Built-in CLI: velox version, velox info, and velox new project scaffolding.</p></article>
+      </div>
+    </div>
+  </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Velox v1.0.0 · Unified Python Web Framework · MIT License</p>
+    </div>
+  </footer>
+
+  <script src="./js/highlight.js"></script>
+  <script src="./js/workbench.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
