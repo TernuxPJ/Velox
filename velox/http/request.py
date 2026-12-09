@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 from typing import Any
 from urllib.parse import parse_qs
+
 from .multipart import FileStorage, parse_multipart
 
 
@@ -26,7 +27,7 @@ class Request:
         self.query_string = query_string
         self.headers = {k.lower(): v for k, v in (headers or {}).items()}
         self.data = body
-        self.remote_addr = self.headers.get("x-forwarded-for", remote_addr).split(",")[0].strip()
+        self.remote_addr = self.headers.get("x-forwarded-for", remote_addr).split(",")[0].strip() or remote_addr
         self.scheme = scheme
         self.view_args: dict[str, Any] = {}
         self.endpoint: str | None = None
@@ -44,11 +45,22 @@ class Request:
 
     @property
     def cookies(self) -> dict[str, str]:
-        jar = SimpleCookie()
         raw = self.headers.get("cookie", "")
-        if raw:
+        if not raw:
+            return {}
+        jar = SimpleCookie()
+        try:
             jar.load(raw)
-        return {k: m.value for k, m in jar.items()}
+            return {k: m.value for k, m in jar.items()}
+        except CookieError:
+            parsed: dict[str, str] = {}
+            for chunk in raw.split(";"):
+                if "=" in chunk:
+                    k, v = chunk.split("=", 1)
+                    k = k.strip()
+                    if k:
+                        parsed[k] = v.strip()
+            return parsed
 
     @property
     def content_type(self) -> str:
@@ -104,7 +116,10 @@ class Request:
             headers["content-type"] = str(environ["CONTENT_TYPE"])
         if "CONTENT_LENGTH" in environ and environ["CONTENT_LENGTH"]:
             headers["content-length"] = str(environ["CONTENT_LENGTH"])
-        length = int(environ.get("CONTENT_LENGTH") or 0)
+        try:
+            length = max(0, int(environ.get("CONTENT_LENGTH") or 0))
+        except (ValueError, TypeError):
+            length = 0
         body = environ["wsgi.input"].read(length) if length > 0 and "wsgi.input" in environ else b""
         return cls(
             method=environ.get("REQUEST_METHOD", "GET"),

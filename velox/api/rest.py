@@ -1,12 +1,17 @@
 """OpenAPI 3.1 REST API Toolkit + Exact Rubixo-Styled Interactive /docs UI."""
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 from typing import Any
 
 from ..http.response import Response, jsonify
 from ..ui.theme import icon, render_page
+
+
+def _safe_script_json(obj: Any) -> str:
+    return json.dumps(obj).replace("</", "<\\/")
 
 
 class Resource:
@@ -48,12 +53,14 @@ class API:
 
         @app.get(self.docs_url, endpoint="velox_api_docs")
         def _docs():
-            spec_json = json.dumps(self.openapi_spec())
-            svg_play = json.dumps(icon("play"))
+            spec_json = _safe_script_json(self.openapi_spec())
+            svg_play = _safe_script_json(icon("play"))
+            safe_title = _html.escape(self.title)
+            safe_ver = _html.escape(self.version)
             body = f"""
   <section class="hero" style="padding:36px 0 60px">
     <div class="container">
-      <div class="hero-badge"><span class="dot"></span><span>OpenAPI 3.1.0 · {self.title} v{self.version}</span></div>
+      <div class="hero-badge"><span class="dot"></span><span>OpenAPI 3.1.0 · {safe_title} v{safe_ver}</span></div>
       <h1 style="font-size:clamp(28px,4vw,42px);margin-bottom:10px">Interactive <span class="accent">API Reference.</span></h1>
       <p class="hero-sub" style="margin-bottom:26px">Test live GET endpoints directly in the browser or inspect raw <a href="/openapi.json">/openapi.json</a>.</p>
       <div id="ep-grid" class="bento-grid" style="text-align:left"></div>
@@ -62,19 +69,23 @@ class API:
   <script>
     const SPEC = {spec_json};
     const SVG_PLAY = {svg_play};
+    const escHtml = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     const grid = document.getElementById('ep-grid');
     let idx = 0;
     for (const [path, ops] of Object.entries(SPEC.paths || {{}})) {{
       for (const [method, info] of Object.entries(ops)) {{
         const id = 'out-' + (++idx);
         const canTry = method.toLowerCase() === 'get' && !path.includes('{{');
+        const safeMethod = escHtml(method);
+        const safePath = escHtml(path);
+        const safeSummary = escHtml(info.summary || '');
         grid.innerHTML += `<article class="bento-card span-6" style="width:100%">
           <div style="display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap">
-            <span class="m-badge m-${{method}}">${{method}}</span>
-            <code style="font-size:13.5px">${{path}}</code>
-            ${{canTry ? `<button class="btn btn-primary sm" style="margin-left:auto" onclick="tryEp('${{path}}','${{id}}')">${{SVG_PLAY}}<span>Try GET</span></button>` : ''}}
+            <span class="m-badge m-${{safeMethod}}">${{safeMethod}}</span>
+            <code style="font-size:13.5px">${{safePath}}</code>
+            ${{canTry ? `<button class="btn btn-primary sm" style="margin-left:auto" data-path="${{safePath}}" data-out="${{id}}" onclick="tryEp(this.dataset.path,this.dataset.out)">${{SVG_PLAY}}<span>Try GET</span></button>` : ''}}
           </div>
-          <p>${{info.summary || ''}}</p>
+          <p>${{safeSummary}}</p>
           <div class="code-box" id="box-${{id}}" style="display:none"><pre><code id="${{id}}"></code></pre></div>
         </article>`;
       }}

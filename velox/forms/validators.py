@@ -48,7 +48,10 @@ class NumberRange:
     def __call__(self, form: Any, value: Any) -> str | None:
         if value is None or value == "":
             return None
-        num = float(value)
+        try:
+            num = float(value)
+        except (ValueError, TypeError):
+            return "Must be a valid number."
         if self.min is not None and num < self.min:
             return f"Must be >= {self.min}."
         if self.max is not None and num > self.max:

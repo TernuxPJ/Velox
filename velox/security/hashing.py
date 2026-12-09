@@ -6,9 +6,14 @@ import hashlib
 import hmac
 import secrets
 
+_ALLOWED_ALGOS = frozenset({"sha256", "sha512"})
+_MAX_ITERATIONS = 5_000_000
+
 
 class PasswordHasher:
     def __init__(self, iterations: int = 260_000):
+        if iterations < 1 or iterations > _MAX_ITERATIONS:
+            raise ValueError(f"iterations must be between 1 and {_MAX_ITERATIONS}")
         self.iterations = iterations
 
     def hash(self, password: str) -> str:
@@ -19,10 +24,15 @@ class PasswordHasher:
     def verify(self, password: str, encoded_hash: str) -> bool:
         try:
             header, b_salt, b_dk = encoded_hash.split("$", 2)
-            _, algo, iters = header.split(":", 2)
-            salt = base64.b64decode(b_salt)
-            expected = base64.b64decode(b_dk)
-            actual = hashlib.pbkdf2_hmac(algo, password.encode("utf-8"), salt, int(iters))
+            scheme, algo, iters_s = header.split(":", 2)
+            if scheme != "pbkdf2" or algo not in _ALLOWED_ALGOS:
+                return False
+            iters = int(iters_s)
+            if iters < 1 or iters > _MAX_ITERATIONS:
+                return False
+            salt = base64.b64decode(b_salt, validate=True)
+            expected = base64.b64decode(b_dk, validate=True)
+            actual = hashlib.pbkdf2_hmac(algo, password.encode("utf-8"), salt, iters)
             return hmac.compare_digest(actual, expected)
         except Exception:
             return False

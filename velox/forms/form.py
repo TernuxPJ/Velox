@@ -18,8 +18,9 @@ class FormField:
         return raw
 
     def render_html(self, value: Any = "") -> str:
-        safe_val = html.escape(str(value if value is not None else ""))
-        return f'<input type="{self.input_type}" name="{self.name}" value="{safe_val}" />'
+        safe_name = html.escape(str(self.name), quote=True)
+        safe_val = html.escape(str(value if value is not None else ""), quote=True)
+        return f'<input type="{self.input_type}" name="{safe_name}" value="{safe_val}" />'
 
 
 class StringField(FormField):
@@ -32,6 +33,10 @@ class EmailField(FormField):
 
 class PasswordField(FormField):
     input_type = "password"
+
+    def render_html(self, value: Any = "") -> str:
+        safe_name = html.escape(str(self.name), quote=True)
+        return f'<input type="password" name="{safe_name}" value="" />'
 
 
 class IntegerField(FormField):

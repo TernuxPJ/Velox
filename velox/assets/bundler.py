@@ -15,7 +15,7 @@ def minify_css(text: str) -> str:
 
 
 def minify_js(text: str) -> str:
-    lines = [re.sub(r"//.*$", "", ln).strip() for ln in text.splitlines()]
+    lines = [re.sub(r"(?<!:)//.*$", "", ln).strip() for ln in text.splitlines()]
     return " ".join(ln for ln in lines if ln)
 
 
@@ -46,8 +46,11 @@ class AssetManager:
         if b.minify:
             merged = minify_css(merged) if b.kind == "css" else minify_js(merged)
         b.built_hash = hashlib.sha256(merged.encode("utf-8")).hexdigest()[:10]
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        out = self.output_dir / b.output
+        base = self.output_dir.resolve()
+        base.mkdir(parents=True, exist_ok=True)
+        out = (base / b.output.lstrip("/")).resolve()
+        if not out.is_relative_to(base):
+            raise PermissionError(f"Bundle output path traversal denied: {b.output!r}")
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(merged, encoding="utf-8")
         return out

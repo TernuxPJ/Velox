@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import html as _html
 import time
 from typing import Any
 
@@ -39,11 +40,13 @@ class DebugToolbar:
             ms = (time.perf_counter() - getattr(req, "_velox_t0", time.perf_counter())) * 1000.0
             db = app.extensions.get("db")
             queries = getattr(db, "query_count", 0)
+            safe_method = _html.escape(str(req.method))
+            safe_path = _html.escape(str(req.path))
             bar = (
                 f'<div id="velox-debug-toolbar" style="position:fixed;bottom:12px;right:12px;'
                 f'background:#0A0F1A;color:#F8FAFC;border:1px solid #263550;border-radius:10px;'
                 f'padding:8px 14px;font:12px monospace;z-index:99999">'
-                f'<strong style="color:#38BDF8">VELOX</strong> · {req.method} {req.path} · '
+                f'<strong style="color:#38BDF8">VELOX</strong> · {safe_method} {safe_path} · '
                 f'{resp.status_code} · {ms:.2f}ms · SQL:{queries}</div>'
             )
             injected = (html.replace("</body>", f"{bar}</body>") if "</body>" in html else html + bar).encode("utf-8")

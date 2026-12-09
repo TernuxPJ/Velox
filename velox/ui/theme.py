@@ -1,6 +1,8 @@
 """Velox Built-in UI — Exact Rubixo Site Design System (Zero Emoji, 100% Inline SVG + Local Geist/Vazirmatn)."""
 from __future__ import annotations
 
+import html as _html
+
 SVG_ICONS: dict[str, str] = {
     "brand": '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l6.5 16L14 11h5L10.5 20"/><path d="M13 4l-2 6h5l-2.5 5"/></svg>',
     "db": '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>',
@@ -65,6 +67,9 @@ def render_page(
     extra_css: str = "",
     include_highlight: bool = False,
 ) -> str:
+    safe_title = _html.escape(str(title))
+    safe_lang = _html.escape(str(lang), quote=True)
+    safe_dir = "rtl" if direction == "rtl" else "ltr"
     hl_tag = '<script src="/_velox/js/highlight.js"></script>' if include_highlight else ""
     nav = f"""
   <div class="nav-wrap">
@@ -72,7 +77,7 @@ def render_page(
       <a class="brand" href="/">
         <span class="vx-mark">{icon("brand")}</span>
         <span>Velox</span>
-        <span class="brand-tag">v1.0</span>
+        <span class="brand-tag">v2.0</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="/" class="{'active' if active_nav == 'home' else ''}">Overview</a>
@@ -86,9 +91,9 @@ def render_page(
     </header>
   </div>"""
     return (
-        f'<!DOCTYPE html><html lang="{lang}" dir="{direction}"><head>'
+        f'<!DOCTYPE html><html lang="{safe_lang}" dir="{safe_dir}"><head>'
         f'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>{title}</title>'
+        f'<title>{safe_title}</title>'
         f'<link rel="icon" href="/favicon.ico">'
         f'<link rel="stylesheet" href="/_velox/css/tokens.css">'
         f'<link rel="stylesheet" href="/_velox/css/layout.css">'

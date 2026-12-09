@@ -183,6 +183,18 @@ class Velox:
             return resp
         return jsonify({"error": exc.name, "message": exc.description, "status": exc.code}, status=exc.code)
 
+    def _apply_after_hooks(self, req: Request, resp: Response) -> Response:
+        for hook in self._after_request:
+            sig = inspect.signature(hook)
+            resp = self._invoke(hook, req, resp) if len(sig.parameters) >= 2 else self._invoke(hook, resp)
+        return resp
+
+    async def _apply_after_hooks_async(self, req: Request, resp: Response) -> Response:
+        for hook in self._after_request:
+            sig = inspect.signature(hook)
+            resp = await self._invoke_async(hook, req, resp) if len(sig.parameters) >= 2 else await self._invoke_async(hook, resp)
+        return resp
+
     def dispatch_request(self, req: Request) -> Response:
         tokens = push_context(self, req)
         try:
@@ -206,15 +218,17 @@ class Velox:
                 rv = self._invoke(route.handler, **params)
                 resp = self.make_response(rv)
 
-            for hook in self._after_request:
-                sig = inspect.signature(hook)
-                resp = self._invoke(hook, req, resp) if len(sig.parameters) >= 2 else self._invoke(hook, resp)
+            resp = self._apply_after_hooks(req, resp)
             request_finished.send(self, request=req, response=resp)
             return resp
         except HTTPException as exc:
             resp = self._handle_http_error(exc)
             for k, v in exc.headers.items():
                 resp.headers.setdefault(k, v)
+            try:
+                resp = self._apply_after_hooks(req, resp)
+            except Exception:
+                pass
             return resp
         except Exception as exc:
             got_request_exception.send(self, request=req, exception=exc)
@@ -247,16 +261,23 @@ class Velox:
                 rv = await self._invoke_async(route.handler, **params)
                 resp = self.make_response(rv)
 
-            for hook in self._after_request:
-                sig = inspect.signature(hook)
-                resp = await self._invoke_async(hook, req, resp) if len(sig.parameters) >= 2 else await self._invoke_async(hook, resp)
+            resp = await self._apply_after_hooks_async(req, resp)
             await request_finished.send_async(self, request=req, response=resp)
             return resp
         except HTTPException as exc:
             resp = self._handle_http_error(exc)
             for k, v in exc.headers.items():
                 resp.headers.setdefault(k, v)
+            try:
+                resp = await self._apply_after_hooks_async(req, resp)
+            except Exception:
+                pass
             return resp
+        except Exception as exc:
+            await got_request_exception.send_async(self, request=req, exception=exc)
+            if self.config.get("TESTING") or self.debug:
+                return jsonify({"error": "Internal Server Error", "detail": str(exc)}, status=500)
+            return jsonify({"error": "Internal Server Error"}, status=500)
         finally:
             pop_context(tokens)
 
@@ -265,7 +286,7 @@ class Velox:
         req = Request.from_wsgi(environ)
         resp = self.dispatch_request(req)
         start_response(resp.status, resp.raw_headers())
-        return [resp.body]
+        return [b"" if req.method == "HEAD" else resp.body]
 
     # --- ASGI 3.0 Interface ---
     async def asgi(self, scope: dict[str, Any], receive: Callable[..., Any], send: Callable[..., Any]) -> None:
@@ -278,12 +299,15 @@ class Velox:
             if not msg.get("more_body", False):
                 break
         headers = {k.decode("latin1").lower(): v.decode("latin1") for k, v in scope.get("headers", [])}
+        client = scope.get("client")
+        remote_addr = str(client[0]) if isinstance(client, (tuple, list)) and client else "127.0.0.1"
         req = Request(
             method=scope.get("method", "GET"),
             path=scope.get("path", "/"),
             query_string=scope.get("query_string", b"").decode("latin1"),
             headers=headers,
             body=b"".join(body_chunks),
+            remote_addr=remote_addr,
             scheme=scope.get("scheme", "http"),
         )
         resp = await self.dispatch_request_async(req)
@@ -292,7 +316,7 @@ class Velox:
             "status": resp.status_code,
             "headers": [(k.lower().encode("latin1"), v.encode("latin1")) for k, v in resp.raw_headers()],
         })
-        await send({"type": "http.response.body", "body": resp.body})
+        await send({"type": "http.response.body", "body": b"" if req.method == "HEAD" else resp.body})
 
     def app_context(self):
         from contextlib import contextmanager
@@ -312,6 +336,7 @@ class Velox:
     def run(self, host: str = "127.0.0.1", port: int = 8000) -> None:
         import time as _time
         from wsgiref.simple_server import WSGIRequestHandler
+        from .. import __version__
 
         _RESET = "\033[0m"
         _DIM = "\033[2m"
@@ -344,7 +369,6 @@ class Velox:
                 super().handle()
 
             def log_message(self, format: str, *args: Any) -> None:
-                # Suppress ugly default Apache-style wsgiref log line
                 pass
 
             def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
@@ -377,7 +401,7 @@ class Velox:
         mode = "Development (Debug)" if self.debug else "Production"
         route_count = len(self.router.routes)
         print(
-            f"\n  {_BLUE}{_BOLD}VELOX{_RESET} {_CYAN}v1.0.0{_RESET}  {_DIM}·  Unified WSGI + ASGI Engine{_RESET}\n"
+            f"\n  {_BLUE}{_BOLD}VELOX{_RESET} {_CYAN}v{__version__}{_RESET}  {_DIM}·  Unified WSGI + ASGI Engine{_RESET}\n"
             f"  {_DIM}──────────────────────────────────────────────────{_RESET}\n"
             f"  {_DIM}Local  :{_RESET} {_CYAN}http://{host}:{port}{_RESET}\n"
             f"  {_DIM}Mode   :{_RESET} {mode}\n"

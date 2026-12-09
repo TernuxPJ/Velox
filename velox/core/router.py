@@ -84,6 +84,7 @@ class Router:
             if route.endpoint == endpoint:
                 url = route.rule
                 for k, v in values.items():
-                    url = re.sub(rf"<(?:[a-z]+:)?{re.escape(k)}>", str(v), url)
+                    val_str = str(v)
+                    url = re.sub(rf"<(?:[a-z]+:)?{re.escape(k)}>", lambda _, s=val_str: s, url)
                 return url
         raise KeyError(f"Unknown Velox endpoint: {endpoint}")

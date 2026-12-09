@@ -1,6 +1,7 @@
 """Velox Studio — Complete Bilingual (EN / FA RTL) Starter Project with Exact Rubixo UI."""
 from __future__ import annotations
 
+import os
 import time
 from velox import (
     API, AdminPanel, CORS, Cache, Column, Compress, DataRequired, Database, DebugToolbar,
@@ -12,7 +13,11 @@ from velox.ui.theme import icon, render_page
 
 
 def create_app() -> Velox:
-    app = Velox(__name__, secret_key="velox-studio-prod-key", debug=True)
+    app = Velox(
+        __name__,
+        secret_key=os.getenv("VELOX_SECRET_KEY"),
+        debug=os.getenv("VELOX_DEBUG", "0").lower() in ("1", "true", "yes"),
+    )
     Compress(app, min_size=256)
     CORS(app, origins="*")
     SecurityHeaders(app, csp="default-src 'self' 'unsafe-inline'")
@@ -30,7 +35,7 @@ def create_app() -> Velox:
 
     i18n = I18n(app, default_locale="en")
     i18n.add_translations("en", {
-        "badge": "v1.0 · Unified WSGI + ASGI · 18 Subsystems",
+        "badge": "v2.0 · Unified WSGI + ASGI · 18 Subsystems",
         "hero_a": "Velox Studio",
         "hero_b": "Live.",
         "sub": "Full-stack Python starter running all 18 Velox subsystems with Rubixo UI and local Geist + Vazirmatn fonts.",
@@ -47,7 +52,7 @@ def create_app() -> Velox:
         "btn_bench": "Run Background TaskQueue Benchmark",
     })
     i18n.add_translations("fa", {
-        "badge": "نسخه ۱.۰ · هسته یکپارچه WSGI + ASGI · ۱۸ زیرسیستم",
+        "badge": "نسخه ۲.۰ · هسته یکپارچه WSGI + ASGI · ۱۸ زیرسیستم",
         "hero_a": "میزکار Velox",
         "hero_b": "زنده.",
         "sub": "پروژه کامل پایتون با هر ۱۸ زیرسیستم Velox، دیزاین دقیق Rubixo و فونت‌های آفلاین Geist و Vazirmatn.",
@@ -64,7 +69,7 @@ def create_app() -> Velox:
         "btn_bench": "اجرای بنچمارک TaskQueue در پس‌زمینه",
     })
 
-    db = Database(":memory:", app=app)
+    db = Database(os.getenv("VELOX_DATABASE_URI", ":memory:"), app=app)
 
     @db.register
     class Project(Model):
@@ -92,7 +97,7 @@ def create_app() -> Velox:
     db.create_all()
     db.add(Project(name="Velox Core Engine", stack="WSGI + ASGI", status="Production"))
     db.add(Project(name="Realtime Analytics", stack="Velox Realtime", status="Active"))
-    db.add(Task(title="Ship Velox v1.0.0 with Rubixo UI", priority="High", status="Done"))
+    db.add(Task(title="Ship Velox v2.0.0 with Rubixo UI", priority="High", status="Done"))
     db.add(Task(title="Benchmark ASGI async routes", priority="Medium", status="Open"))
     db.add(Activity(event="system.boot", detail="Velox Studio initialized"))
 
@@ -101,7 +106,7 @@ def create_app() -> Velox:
     admin.add_view(ModelView(Task, db))
     admin.add_view(ModelView(Activity, db))
 
-    api = API(app, title="Velox Studio API", version="1.0.0")
+    api = API(app, title="Velox Studio API", version="2.0.0")
     ns_proj = Namespace("projects", path="/projects")
     ns_task = Namespace("tasks", path="/tasks")
 
@@ -117,6 +122,8 @@ def create_app() -> Velox:
         def post(self):
             """Create a new project."""
             data = request.get_json() or {}
+            if not isinstance(data, dict):
+                return jsonify({"error": "Expected JSON object"}, status=400)
             form = ProjectForm(data)
             if not form.validate():
                 return jsonify({"errors": form.errors}, status=422)
@@ -145,6 +152,8 @@ def create_app() -> Velox:
         def post(self):
             """Create a new task."""
             data = request.get_json() or {}
+            if not isinstance(data, dict):
+                return jsonify({"error": "Expected JSON object"}, status=400)
             title = str(data.get("title", "")).strip()
             if not title:
                 return jsonify({"error": "title is required"}, status=400)
@@ -197,14 +206,15 @@ def create_app() -> Velox:
 
     @app.get("/")
     def dashboard():
-        lang = request.args.get("lang", "en").lower()
-        i18n.set_locale(lang if lang in ("en", "fa") else "en")
+        req_lang = request.args.get("lang", "en").lower()
+        safe_lang = req_lang if req_lang in ("en", "fa") else "en"
+        i18n.set_locale(safe_lang)
         direction = "rtl" if i18n.is_rtl() else "ltr"
         import json as _j
-        svg_trash = _j.dumps(icon("trash"))
-        lbl_proj = _j.dumps(i18n._("kpi_proj"))
-        lbl_task = _j.dumps(i18n._("kpi_task"))
-        lbl_sql = _j.dumps(i18n._("kpi_sql"))
+        svg_trash = _j.dumps(icon("trash")).replace("</", "<\\/")
+        lbl_proj = _j.dumps(i18n._("kpi_proj")).replace("</", "<\\/")
+        lbl_task = _j.dumps(i18n._("kpi_task")).replace("</", "<\\/")
+        lbl_sql = _j.dumps(i18n._("kpi_sql")).replace("</", "<\\/")
 
         body = f"""
   <section class="hero" style="padding:40px 0 64px">
@@ -245,26 +255,30 @@ def create_app() -> Velox:
   <script>
     const SVG_TRASH = {svg_trash};
     const L_PROJ = {lbl_proj}, L_TASK = {lbl_task}, L_SQL = {lbl_sql};
+    const escHtml = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     async function refresh() {{
       const [ov, ps, ts] = await Promise.all([fetch('/api/overview').then(r=>r.json()), fetch('/api/projects/').then(r=>r.json()), fetch('/api/tasks/').then(r=>r.json())]);
       document.getElementById('kpis').innerHTML = `
-        <article class="bento-card span-4"><p>${{L_PROJ}}</p><h3>${{ov.projects}}</h3></article>
-        <article class="bento-card span-4"><p>${{L_TASK}}</p><h3>${{ov.tasks}}</h3></article>
-        <article class="bento-card span-4"><p>${{L_SQL}}</p><h3>${{ov.sql_queries}}</h3></article>`;
-      document.getElementById('p-list').innerHTML = ps.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#070a10;border:1px solid var(--border);border-radius:10px;font-size:13px"><span>${{p.name}}</span><div style="display:flex;align-items:center;gap:8px"><code>${{p.status}}</code><button class="btn btn-danger sm" type="button" onclick="delProject(${{p.id}})">${{SVG_TRASH}}</button></div></div>`).join('');
-      document.getElementById('t-list').innerHTML = ts.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#070a10;border:1px solid var(--border);border-radius:10px;font-size:13px"><span>${{t.title}}</span><div style="display:flex;align-items:center;gap:8px"><code>${{t.priority}}</code><button class="btn btn-danger sm" type="button" onclick="delTask(${{t.id}})">${{SVG_TRASH}}</button></div></div>`).join('');
+        <article class="bento-card span-4"><p>${{escHtml(L_PROJ)}}</p><h3>${{Number(ov.projects)}}</h3></article>
+        <article class="bento-card span-4"><p>${{escHtml(L_TASK)}}</p><h3>${{Number(ov.tasks)}}</h3></article>
+        <article class="bento-card span-4"><p>${{escHtml(L_SQL)}}</p><h3>${{Number(ov.sql_queries)}}</h3></article>`;
+      document.getElementById('p-list').innerHTML = ps.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#070a10;border:1px solid var(--border);border-radius:10px;font-size:13px"><span>${{escHtml(p.name)}}</span><div style="display:flex;align-items:center;gap:8px"><code>${{escHtml(p.status)}}</code><button class="btn btn-danger sm" type="button" onclick="delProject(${{Number(p.id)}})">${{SVG_TRASH}}</button></div></div>`).join('');
+      document.getElementById('t-list').innerHTML = ts.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#070a10;border:1px solid var(--border);border-radius:10px;font-size:13px"><span>${{escHtml(t.title)}}</span><div style="display:flex;align-items:center;gap:8px"><code>${{escHtml(t.priority)}}</code><button class="btn btn-danger sm" type="button" onclick="delTask(${{Number(t.id)}})">${{SVG_TRASH}}</button></div></div>`).join('');
     }}
     async function addProject(e) {{ e.preventDefault(); const i = document.getElementById('p-name'); await fetch('/api/projects/', {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify({{name:i.value}}) }}); i.value=''; refresh(); }}
-    async function delProject(id) {{ await fetch(`/api/projects/${{id}}`, {{ method:'DELETE' }}); refresh(); }}
+    async function delProject(id) {{ await fetch(`/api/projects/${{Number(id)}}`, {{ method:'DELETE' }}); refresh(); }}
     async function addTask(e) {{ e.preventDefault(); const i = document.getElementById('t-title'); await fetch('/api/tasks/', {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify({{title:i.value}}) }}); i.value=''; refresh(); }}
-    async function delTask(id) {{ await fetch(`/api/tasks/${{id}}`, {{ method:'DELETE' }}); refresh(); }}
+    async function delTask(id) {{ await fetch(`/api/tasks/${{Number(id)}}`, {{ method:'DELETE' }}); refresh(); }}
     async function runBench() {{ const r = await fetch('/api/jobs/benchmark', {{ method:'POST' }}).then(x=>x.json()); document.getElementById('bench-out').textContent = `Job #${{r.job_id}} finished in ${{r.result.ms}} ms (sum=${{r.result.sum}})`; }}
     refresh();
   </script>"""
-        return Response(render_page(i18n._("hero_a"), body, active_nav="home", lang=lang, direction=direction), status=200)
+        return Response(render_page(i18n._("hero_a"), body, active_nav="home", lang=safe_lang, direction=direction), status=200)
 
     return app
 
 
 if __name__ == "__main__":
-    create_app().run(host="0.0.0.0", port=8000)
+    create_app().run(
+        host=os.getenv("VELOX_HOST", "127.0.0.1"),
+        port=int(os.getenv("VELOX_PORT", "8000")),
+    )

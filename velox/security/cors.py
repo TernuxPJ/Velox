@@ -16,6 +16,8 @@ class CORS:
         allow_headers: list[str] | None = None,
         supports_credentials: bool = False,
     ):
+        if supports_credentials and (origins == "*" or (isinstance(origins, list) and "*" in origins)):
+            raise ValueError("CORS: origins='*' cannot be combined with supports_credentials=True. Specify explicit origins.")
         self.origins = origins
         self.methods = methods or ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
         self.allow_headers = allow_headers or ["Content-Type", "Authorization", "X-CSRF-Token"]
@@ -25,7 +27,7 @@ class CORS:
 
     def _allowed_origin(self, origin: str) -> str | None:
         if self.origins == "*":
-            return origin if (self.supports_credentials and origin) else "*"
+            return "*"
         allowed = [self.origins] if isinstance(self.origins, str) else self.origins
         return origin if origin in allowed else None
 
@@ -44,6 +46,12 @@ class CORS:
                 resp.headers["Access-Control-Allow-Origin"] = allow
                 resp.headers["Access-Control-Allow-Methods"] = ", ".join(self.methods)
                 resp.headers["Access-Control-Allow-Headers"] = ", ".join(self.allow_headers)
-                if self.supports_credentials:
-                    resp.headers["Access-Control-Allow-Credentials"] = "true"
+                if allow != "*":
+                    existing_vary = resp.headers.get("Vary", "")
+                    vary_items = [v.strip() for v in existing_vary.split(",") if v.strip()]
+                    if not any(v.lower() == "origin" for v in vary_items):
+                        vary_items.append("Origin")
+                    resp.headers["Vary"] = ", ".join(vary_items)
+                    if self.supports_credentials:
+                        resp.headers["Access-Control-Allow-Credentials"] = "true"
             return resp

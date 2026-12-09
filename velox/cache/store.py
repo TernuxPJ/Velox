@@ -4,6 +4,9 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
+import os
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -13,27 +16,32 @@ class MemoryCache:
     def __init__(self, default_timeout: int = 300):
         self.default_timeout = default_timeout
         self._store: dict[str, tuple[float, Any]] = {}
+        self._lock = threading.Lock()
 
     def set(self, key: str, value: Any, timeout: int | None = None) -> None:
         ttl = self.default_timeout if timeout is None else timeout
         exp = float("inf") if ttl <= 0 else time.monotonic() + ttl
-        self._store[key] = (exp, value)
+        with self._lock:
+            self._store[key] = (exp, value)
 
     def get(self, key: str, default: Any = None) -> Any:
-        entry = self._store.get(key)
-        if not entry:
-            return default
-        exp, val = entry
-        if time.monotonic() > exp:
-            self._store.pop(key, None)
-            return default
-        return val
+        with self._lock:
+            entry = self._store.get(key)
+            if not entry:
+                return default
+            exp, val = entry
+            if time.monotonic() > exp:
+                self._store.pop(key, None)
+                return default
+            return val
 
     def delete(self, key: str) -> None:
-        self._store.pop(key, None)
+        with self._lock:
+            self._store.pop(key, None)
 
     def clear(self) -> None:
-        self._store.clear()
+        with self._lock:
+            self._store.clear()
 
 
 class FileCache:
@@ -49,13 +57,30 @@ class FileCache:
     def set(self, key: str, value: Any, timeout: int | None = None) -> None:
         ttl = self.default_timeout if timeout is None else timeout
         exp = 0 if ttl <= 0 else time.time() + ttl
-        self._path(key).write_text(json.dumps({"exp": exp, "val": value}), encoding="utf-8")
+        payload = json.dumps({"exp": exp, "val": value})
+        target = self._path(key)
+        fd, tmp_path = tempfile.mkstemp(dir=self.dir, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+            os.replace(tmp_path, target)
+        except Exception:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
 
     def get(self, key: str, default: Any = None) -> Any:
         p = self._path(key)
         if not p.is_file():
             return default
-        data = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or "exp" not in data or "val" not in data:
+                p.unlink(missing_ok=True)
+                return default
+        except Exception:
+            p.unlink(missing_ok=True)
+            return default
         if data["exp"] and time.time() > data["exp"]:
             p.unlink(missing_ok=True)
             return default
@@ -122,3 +147,9 @@ class RedisCache(MemoryCache):
             raw = self._client.get(key)
             return json.loads(raw) if raw is not None else default
         return super().get(key, default)
+
+    def delete(self, key: str) -> None:
+        if self._client is not None:
+            self._client.delete(key)
+            return
+        super().delete(key)

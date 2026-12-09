@@ -1,4 +1,6 @@
 """Velox Full-Stack Quickstart Example."""
+import os
+
 from velox import (
     API,
     AdminPanel,
@@ -17,13 +19,17 @@ from velox import (
     jsonify,
 )
 
-app = Velox(__name__, secret_key="velox-demo-secret", debug=True)
+app = Velox(
+    __name__,
+    secret_key=os.getenv("VELOX_SECRET_KEY"),
+    debug=os.getenv("VELOX_DEBUG", "0").lower() in ("1", "true", "yes"),
+)
 CORS(app)
 SecurityHeaders(app)
 DebugToolbar(app)
 cache = Cache(app)
 jwt = JWTManager(app)
-db = Database(":memory:", app=app)
+db = Database(os.getenv("VELOX_DATABASE_URI", ":memory:"), app=app)
 
 
 @db.register
@@ -40,7 +46,7 @@ db.add(Project(name="Velox Core", status="stable"))
 admin = AdminPanel(app, title="Velox Admin")
 admin.add_view(ModelView(Project, db))
 
-api = API(app, title="Velox Demo API", version="1.0.0")
+api = API(app, title="Velox Demo API", version="2.0.0")
 ns = Namespace("projects", path="/projects")
 
 
@@ -60,4 +66,7 @@ def home():
 
 
 if __name__ == "__main__":
-    app.run(port=8000)
+    app.run(
+        host=os.getenv("VELOX_HOST", "127.0.0.1"),
+        port=int(os.getenv("VELOX_PORT", "8000")),
+    )

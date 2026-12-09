@@ -25,5 +25,9 @@ class Compress:
                 return resp
             resp.body = gzip.compress(resp.body, compresslevel=self.level)
             resp.headers["Content-Encoding"] = "gzip"
-            resp.headers["Vary"] = "Accept-Encoding"
+            existing_vary = resp.headers.get("Vary", "")
+            vary_items = [v.strip() for v in existing_vary.split(",") if v.strip()]
+            if not any(v.lower() == "accept-encoding" for v in vary_items):
+                vary_items.append("Accept-Encoding")
+            resp.headers["Vary"] = ", ".join(vary_items)
             return resp

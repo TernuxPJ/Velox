@@ -43,9 +43,14 @@ def _resolve_expr(expr: str, ctx: dict[str, Any], filters: dict[str, Callable[[A
         val = True
     elif base in ("False", "false"):
         val = False
+    elif base in ("None", "null"):
+        val = None
     else:
         cur: Any = ctx
         for seg in base.split("."):
+            if seg.startswith("_"):
+                cur = ""
+                break
             if isinstance(cur, dict):
                 cur = cur.get(seg, "")
             else:
@@ -67,14 +72,20 @@ def _eval_cond(cond: str, ctx: dict[str, Any], filters: dict[str, Callable[[Any]
             left, right = cond.split(op, 1)
             lv = _resolve_expr(left.strip(), ctx, filters)
             rv = _resolve_expr(right.strip(), ctx, filters)
-            return {
-                "==": lv == rv,
-                "!=": lv != rv,
-                ">=": lv >= rv,
-                "<=": lv <= rv,
-                ">": lv > rv,
-                "<": lv < rv,
-            }[op]
+            if op == "==":
+                return bool(lv == rv)
+            if op == "!=":
+                return bool(lv != rv)
+            try:
+                if op == ">=":
+                    return bool(lv >= rv)
+                if op == "<=":
+                    return bool(lv <= rv)
+                if op == ">":
+                    return bool(lv > rv)
+                return bool(lv < rv)
+            except TypeError:
+                return False
     return bool(_resolve_expr(cond, ctx, filters))
 
 
@@ -119,7 +130,6 @@ def _render_tokens(tokens: list[str], idx: int, ctx: dict[str, Any], filters: di
                 m = re.match(r"for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(.+)", tag)
                 if m:
                     var_name, iter_expr = m.group(1), m.group(2).strip()
-                    # Capture body tokens up to matching endfor
                     depth = 1
                     body_tokens: list[str] = []
                     while idx < n and depth > 0:
@@ -148,18 +158,29 @@ def _render_tokens(tokens: list[str], idx: int, ctx: dict[str, Any], filters: di
 
 
 class TemplateEngine:
-    """File & string template renderer with inheritance and auto-escaping."""
+    """File & string template renderer with inheritance, path-traversal protection, and auto-escaping."""
 
     def __init__(self, template_folder: str | Path | None = None):
         self.template_folder = Path(template_folder) if template_folder else None
         self.filters: dict[str, Callable[[Any], Any]] = dict(DEFAULT_FILTERS)
+
+    def _safe_template_path(self, template_name: str) -> Path:
+        if not self.template_folder:
+            raise FileNotFoundError("No template_folder configured on Velox app.")
+        base = self.template_folder.resolve()
+        target = (base / str(template_name).lstrip("/")).resolve()
+        if not target.is_relative_to(base):
+            raise PermissionError(f"Template path traversal denied: {template_name!r}")
+        if not target.is_file():
+            raise FileNotFoundError(f"Template not found: {template_name!r}")
+        return target
 
     def _expand_inheritance(self, source: str) -> str:
         m = _EXTENDS_RE.search(source)
         if not m or not self.template_folder:
             return source
         parent_name = m.group(1)
-        parent_src = (self.template_folder / parent_name).read_text(encoding="utf-8")
+        parent_src = self._safe_template_path(parent_name).read_text(encoding="utf-8")
         child_blocks = {bm.group(1): bm.group(2) for bm in _BLOCK_RE.finditer(source)}
 
         def repl(bm: re.Match[str]) -> str:
@@ -172,7 +193,7 @@ class TemplateEngine:
         if not self.template_folder:
             return source
         inc_re = re.compile(r'\{%\s*include\s+["\']([^"\']+)["\']\s*%\}')
-        return inc_re.sub(lambda m: (self.template_folder / m.group(1)).read_text(encoding="utf-8"), source)
+        return inc_re.sub(lambda m: self._safe_template_path(m.group(1)).read_text(encoding="utf-8"), source)
 
     def render_string(self, source: str, **context: Any) -> str:
         expanded = self._expand_includes(self._expand_inheritance(source))
@@ -181,9 +202,7 @@ class TemplateEngine:
         return rendered
 
     def render(self, template_name: str, **context: Any) -> str:
-        if not self.template_folder:
-            raise FileNotFoundError("No template_folder configured on Velox app.")
-        src = (self.template_folder / template_name).read_text(encoding="utf-8")
+        src = self._safe_template_path(template_name).read_text(encoding="utf-8")
         return self.render_string(src, **context)
 
 

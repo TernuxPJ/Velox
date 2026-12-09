@@ -1,11 +1,22 @@
 """Lightweight SQLite ORM (Flask-SQLAlchemy parity)."""
 from __future__ import annotations
 
+import math
+import re
 import sqlite3
+import threading
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
 T = TypeVar("T", bound="Model")
+
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _validate_ident(name: str, kind: str = "identifier") -> str:
+    if not isinstance(name, str) or not _IDENT_RE.match(name):
+        raise ValueError(f"Invalid SQL {kind}: {name!r}")
+    return name
 
 
 @dataclass
@@ -30,7 +41,7 @@ class Model:
 
     @classmethod
     def _table(cls) -> str:
-        return cls.__tablename__ or f"{cls.__name__.lower()}s"
+        return _validate_ident(cls.__tablename__ or f"{cls.__name__.lower()}s", "table name")
 
     @classmethod
     def _columns(cls) -> dict[str, Column]:
@@ -41,12 +52,13 @@ class Model:
 
 
 class Database:
-    """Manages SQLite connections, DDL generation, and CRUD operations."""
+    """Manages SQLite connections, DDL generation, and thread-safe CRUD operations."""
 
     def __init__(self, uri: str = ":memory:", app: Any = None):
         self.uri = uri.replace("sqlite:///", "")
         self.conn = sqlite3.connect(self.uri, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
+        self._lock = threading.RLock()
         self.models: list[type[Model]] = []
         self.query_count = 0
         if app is not None:
@@ -62,16 +74,18 @@ class Database:
         return model_cls
 
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> sqlite3.Cursor:
-        self.query_count += 1
-        cur = self.conn.execute(sql, params)
-        self.conn.commit()
-        return cur
+        with self._lock:
+            self.query_count += 1
+            cur = self.conn.execute(sql, params)
+            self.conn.commit()
+            return cur
 
     def create_all(self) -> None:
         for m in self.models:
             defs = []
             for name, col in m._columns().items():
-                parts = [name, col.col_type]
+                col_name = _validate_ident(name, "column name")
+                parts = [f'"{col_name}"', col.col_type]
                 if col.primary_key:
                     parts.append("PRIMARY KEY AUTOINCREMENT" if col.col_type.upper() == "INTEGER" else "PRIMARY KEY")
                 if not col.nullable and not col.primary_key:
@@ -79,27 +93,34 @@ class Database:
                 if col.unique:
                     parts.append("UNIQUE")
                 defs.append(" ".join(parts))
-            self.execute(f"CREATE TABLE IF NOT EXISTS {m._table()} ({', '.join(defs)})")
+            self.execute(f'CREATE TABLE IF NOT EXISTS "{m._table()}" ({", ".join(defs)})')
 
     def add(self, instance: T) -> T:
-        cols = [k for k, c in instance._columns().items() if not (c.primary_key and getattr(instance, k, None) is None)]
+        cols = [_validate_ident(k, "column name") for k, c in instance._columns().items() if not (c.primary_key and getattr(instance, k, None) is None)]
         vals = tuple(getattr(instance, k) for k in cols)
         ph = ", ".join("?" for _ in cols)
-        cur = self.execute(f"INSERT INTO {instance._table()} ({', '.join(cols)}) VALUES ({ph})", vals)
+        quoted_cols = ", ".join(f'"{k}"' for k in cols)
+        cur = self.execute(f'INSERT INTO "{instance._table()}" ({quoted_cols}) VALUES ({ph})', vals)
         for k, c in instance._columns().items():
             if c.primary_key and getattr(instance, k, None) is None:
                 setattr(instance, k, cur.lastrowid)
         return instance
 
     def all(self, model_cls: type[T]) -> list[T]:
-        rows = self.execute(f"SELECT * FROM {model_cls._table()}").fetchall()
+        rows = self.execute(f'SELECT * FROM "{model_cls._table()}"').fetchall()
         return [model_cls(**dict(r)) for r in rows]
 
     def filter_by(self, model_cls: type[T], **criteria: Any) -> list[T]:
         if not criteria:
             return self.all(model_cls)
-        clause = " AND ".join(f"{k} = ?" for k in criteria)
-        rows = self.execute(f"SELECT * FROM {model_cls._table()} WHERE {clause}", tuple(criteria.values())).fetchall()
+        valid_cols = model_cls._columns()
+        clauses = []
+        for k in criteria:
+            if k not in valid_cols:
+                raise ValueError(f"Unknown column {k!r} for model {model_cls.__name__}")
+            clauses.append(f'"{_validate_ident(k, "column name")}" = ?')
+        clause = " AND ".join(clauses)
+        rows = self.execute(f'SELECT * FROM "{model_cls._table()}" WHERE {clause}', tuple(criteria.values())).fetchall()
         return [model_cls(**dict(r)) for r in rows]
 
     def get(self, model_cls: type[T], pk_value: Any) -> T | None:
@@ -108,28 +129,27 @@ class Database:
         return res[0] if res else None
 
     def delete(self, instance: Model) -> None:
-        pk = next((k for k, c in instance._columns().items() if c.primary_key), "id")
-        self.execute(f"DELETE FROM {instance._table()} WHERE {pk} = ?", (getattr(instance, pk),))
+        pk = _validate_ident(next((k for k, c in instance._columns().items() if c.primary_key), "id"), "column name")
+        self.execute(f'DELETE FROM "{instance._table()}" WHERE "{pk}" = ?', (getattr(instance, pk),))
 
     def count(self, model_cls: type[T]) -> int:
-        row = self.execute(f"SELECT COUNT(*) AS c FROM {model_cls._table()}").fetchone()
+        row = self.execute(f'SELECT COUNT(*) AS c FROM "{model_cls._table()}"').fetchone()
         return int(row["c"]) if row else 0
 
     def update(self, instance: T) -> T:
-        pk = next((k for k, c in instance._columns().items() if c.primary_key), "id")
-        cols = [k for k in instance._columns() if k != pk]
-        sets = ", ".join(f"{k} = ?" for k in cols)
+        pk = _validate_ident(next((k for k, c in instance._columns().items() if c.primary_key), "id"), "column name")
+        cols = [_validate_ident(k, "column name") for k in instance._columns() if k != pk]
+        sets = ", ".join(f'"{k}" = ?' for k in cols)
         vals = tuple(getattr(instance, k) for k in cols) + (getattr(instance, pk),)
-        self.execute(f"UPDATE {instance._table()} SET {sets} WHERE {pk} = ?", vals)
+        self.execute(f'UPDATE "{instance._table()}" SET {sets} WHERE "{pk}" = ?', vals)
         return instance
 
     def paginate(self, model_cls: type[T], *, page: int = 1, per_page: int = 20) -> dict[str, Any]:
-        import math
         page = max(1, int(page))
         per_page = max(1, int(per_page))
         total = self.count(model_cls)
         offset = (page - 1) * per_page
-        rows = self.execute(f"SELECT * FROM {model_cls._table()} LIMIT ? OFFSET ?", (per_page, offset)).fetchall()
+        rows = self.execute(f'SELECT * FROM "{model_cls._table()}" LIMIT ? OFFSET ?', (per_page, offset)).fetchall()
         return {
             "items": [model_cls(**dict(r)) for r in rows],
             "page": page,

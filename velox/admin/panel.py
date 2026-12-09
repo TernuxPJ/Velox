@@ -1,13 +1,19 @@
 """Exact Rubixo Workbench-Styled Admin Panel (Zero Emoji, 100% Inline SVG)."""
 from __future__ import annotations
 
+import html as _html
 import json as _json
+import sqlite3
 from typing import Any
 
 from ..core.context import request
 from ..db.orm import Database, Model
 from ..http.response import Response, jsonify
 from ..ui.theme import icon, render_page
+
+
+def _safe_script_json(obj: Any) -> str:
+    return _json.dumps(obj).replace("</", "<\\/")
 
 
 class ModelView:
@@ -43,17 +49,20 @@ class AdminPanel:
                 for v in self.views
             ]
             tree_btns = "".join(
-                f'<button type="button" class="wb-file" data-slug="{m["slug"]}" onclick="selectModel(\'{m["slug"]}\')">'
-                f'{icon("db")}<span>{m["name"]} ({m["count"]})</span></button>'
+                f'<button type="button" class="wb-file" data-slug="{_html.escape(m["slug"], quote=True)}" '
+                f'onclick="selectModel(this.dataset.slug)">'
+                f'{icon("db")}<span>{_html.escape(m["name"])} ({m["count"]})</span></button>'
                 for m in models_meta
             )
-            meta_json = _json.dumps(models_meta)
-            svg_plus = _json.dumps(icon("plus"))
-            svg_trash = _json.dumps(icon("trash"))
+            meta_json = _safe_script_json(models_meta)
+            prefix_json = _safe_script_json(self.url_prefix)
+            svg_plus = _safe_script_json(icon("plus"))
+            svg_trash = _safe_script_json(icon("trash"))
+            safe_title = _html.escape(self.title)
             body = f"""
   <section class="hero" style="padding:36px 0 60px">
     <div class="container">
-      <div class="hero-badge"><span class="dot"></span><span>{self.title} · Live SQLite ORM</span></div>
+      <div class="hero-badge"><span class="dot"></span><span>{safe_title} · Live SQLite ORM</span></div>
       <h1 style="font-size:clamp(28px,4vw,42px);margin-bottom:10px">Manage records <span class="accent">in real time.</span></h1>
       <p class="hero-sub" style="margin-bottom:26px">Create, filter, inspect, and delete records across all registered Velox models.</p>
 
@@ -89,10 +98,11 @@ class AdminPanel:
     </div>
   </section>
   <script>
-    const PREFIX = "{self.url_prefix}";
+    const PREFIX = {prefix_json};
     const MODELS = {meta_json};
     const SVG_PLUS = {svg_plus};
     const SVG_TRASH = {svg_trash};
+    const escHtml = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     let current = MODELS[0] ? MODELS[0].slug : null;
     let rows = [];
     async function selectModel(slug) {{
@@ -101,14 +111,14 @@ class AdminPanel:
       const m = MODELS.find(x => x.slug === slug);
       document.getElementById('wb-title').textContent = m ? `admin / ${{m.name.toLowerCase()}}s` : 'admin';
       document.getElementById('create-form').innerHTML = m
-        ? (m.columns.map(c => `<input class="vx-in" data-col="${{c}}" placeholder="${{c}}" />`).join('')
+        ? (m.columns.map(c => `<input class="vx-in" data-col="${{escHtml(c)}}" placeholder="${{escHtml(c)}}" />`).join('')
           + `<button class="btn btn-primary sm" type="button" onclick="createRow()">${{SVG_PLUS}}<span>Add</span></button>`)
         : '';
       await refreshCurrent();
     }}
     async function refreshCurrent() {{
       if (!current) return;
-      const data = await fetch(`${{PREFIX}}/${{current}}`).then(r => r.json());
+      const data = await fetch(`${{PREFIX}}/${{encodeURIComponent(current)}}`).then(r => r.json());
       rows = data.items || [];
       document.getElementById('wb-meta').textContent = `${{rows.length}} record(s)`;
       renderTable();
@@ -122,21 +132,21 @@ class AdminPanel:
         return;
       }}
       const cols = Object.keys(filtered[0]);
-      document.getElementById('tbl-head').innerHTML = '<tr>' + cols.map(c => `<th>${{c}}</th>`).join('') + '<th>Action</th></tr>';
+      document.getElementById('tbl-head').innerHTML = '<tr>' + cols.map(c => `<th>${{escHtml(c)}}</th>`).join('') + '<th>Action</th></tr>';
       document.getElementById('tbl-body').innerHTML = filtered.map(r =>
-        '<tr>' + cols.map(c => `<td>${{r[c] ?? ''}}</td>`).join('') +
-        `<td><button class="btn btn-danger sm" type="button" onclick="deleteRow(${{r.id}})">${{SVG_TRASH}}<span>Delete</span></button></td></tr>`
+        '<tr>' + cols.map(c => `<td>${{escHtml(r[c])}}</td>`).join('') +
+        `<td><button class="btn btn-danger sm" type="button" onclick="deleteRow(${{Number(r.id)}})">${{SVG_TRASH}}<span>Delete</span></button></td></tr>`
       ).join('');
     }}
     async function createRow() {{
       const payload = {{}};
       document.querySelectorAll('#create-form input[data-col]').forEach(inp => {{ if (inp.value.trim() !== '') payload[inp.dataset.col] = inp.value.trim(); }});
-      await fetch(`${{PREFIX}}/${{current}}`, {{ method: 'POST', headers: {{'Content-Type':'application/json'}}, body: JSON.stringify(payload) }});
+      await fetch(`${{PREFIX}}/${{encodeURIComponent(current)}}`, {{ method: 'POST', headers: {{'Content-Type':'application/json'}}, body: JSON.stringify(payload) }});
       document.querySelectorAll('#create-form input[data-col]').forEach(inp => inp.value = '');
       await refreshCurrent();
     }}
     async function deleteRow(id) {{
-      await fetch(`${{PREFIX}}/${{current}}/${{id}}`, {{ method: 'DELETE' }});
+      await fetch(`${{PREFIX}}/${{encodeURIComponent(current)}}/${{Number(id)}}`, {{ method: 'DELETE' }});
       await refreshCurrent();
     }}
     if (current) selectModel(current);
@@ -153,8 +163,15 @@ class AdminPanel:
             return jsonify({"model": view.name, "items": [r.to_dict() for r in view.db.all(view.model)]})
 
         def _create():
-            data = request.get_json() or {}
-            inst = view.db.add(view.model(**data))
+            data = request.get_json()
+            if not isinstance(data, dict):
+                return jsonify({"error": "Expected JSON object payload."}, status=400)
+            allowed_cols = {k for k, c in view.model._columns().items() if not c.primary_key}
+            filtered = {k: v for k, v in data.items() if k in allowed_cols}
+            try:
+                inst = view.db.add(view.model(**filtered))
+            except sqlite3.IntegrityError as exc:
+                return jsonify({"error": f"Constraint violation: {exc}"}, status=400)
             return jsonify(inst.to_dict(), status=201)
 
         def _delete(item_id: int):

@@ -4,14 +4,14 @@ from __future__ import annotations
 import functools
 from typing import Any, Callable
 
-from ..core.context import g, request
+from ..core.context import current_app, g, request
 from ..core.exceptions import abort
 
 
 class UserMixin:
     is_authenticated: bool = True
     is_active: bool = True
-    roles: list[str] = []
+    roles: tuple[str, ...] = ()
 
     def get_id(self) -> str:
         return str(getattr(self, "id", ""))
@@ -36,11 +36,24 @@ class LoginManager:
         self._user_loader = fn
         return fn
 
+    def _rotate_session(self) -> None:
+        old_sid = getattr(request, "_velox_sid", "")
+        if old_sid:
+            try:
+                sess_mgr = current_app.extensions.get("session")
+                if sess_mgr is not None and getattr(sess_mgr, "server_side", False):
+                    sess_mgr.store.delete(old_sid)
+            except RuntimeError:
+                pass
+            request._velox_sid = ""
+
     def login_user(self, user: Any) -> None:
+        self._rotate_session()
         request.session["_user_id"] = user.get_id()
         g.current_user = user
 
     def logout_user(self) -> None:
+        self._rotate_session()
         request.session.pop("_user_id", None)
         g.current_user = None
 

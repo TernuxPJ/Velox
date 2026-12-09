@@ -6,6 +6,8 @@ from typing import Any
 from .context import request
 from .exceptions import abort
 
+_ALLOWED_HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete", "head", "options"})
+
 
 def flash(message: str, category: str = "message") -> None:
     """Stores a one-time flash message in the active request session."""
@@ -28,9 +30,12 @@ class MethodView:
     @classmethod
     def as_view(cls, name: str):
         def view(*args: Any, **kwargs: Any) -> Any:
+            method = request.method.lower()
+            if method not in _ALLOWED_HTTP_METHODS:
+                abort(405, f"Method {request.method} not allowed.")
             inst = cls()
-            handler = getattr(inst, request.method.lower(), None)
-            if handler is None:
+            handler = getattr(inst, method, None)
+            if handler is None or not callable(handler):
                 abort(405, f"Method {request.method} not allowed.")
             return handler(*args, **kwargs)
 

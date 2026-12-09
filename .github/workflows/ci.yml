@@ -2,13 +2,50 @@ name: Velox CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master, develop]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  quality-and-security:
+    name: Lint, Syntax & Security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify Python bytecode compilation (first-party)
+        run: |
+          python -m py_compile $(find velox tests examples -name '*.py' -not -path 'velox/_ecosystem/*')
+      - name: Verify site JavaScript syntax
+        run: |
+          for f in site/js/*.js; do
+            node --check "$f"
+          done
+      - name: Install lint & security tools
+        run: pip install --upgrade pip ruff bandit
+      - name: Run Ruff lint checks (first-party)
+        run: ruff check velox tests examples --exclude velox/_ecosystem --select E9,F63,F7,F82
+      - name: Run Bandit security audit (first-party)
+        run: bandit -r velox -x velox/_ecosystem -ll -ii
+
   test:
+    name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
@@ -16,9 +53,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install package
+          cache: "pip"
+      - name: Install package in editable mode
         run: pip install -e .
       - name: Run full test suite
         run: python -m unittest discover -s tests -v
-      - name: Verify CLI
-        run: velox version && velox info
+      - name: Verify CLI commands
+        run: |
+          velox version
+          velox info
+
+  build:
+    name: Package Build Verification
+    needs: [quality-and-security, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install build tools
+        run: pip install --upgrade pip build twine
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Verify distribution metadata
+        run: twine check dist/*
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: velox-dist
+          path: dist/
+          retention-days: 14

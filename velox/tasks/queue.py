@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import secrets
+import threading
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -19,12 +20,14 @@ class TaskQueue:
     def __init__(self, app: Any = None, *, workers: int = 4):
         self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
         self.jobs: dict[str, Job] = {}
+        self._lock = threading.Lock()
         if app is not None:
             app.extensions["tasks"] = self
 
     def enqueue(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Job:
         job = Job(id=secrets.token_hex(8), status="running")
-        self.jobs[job.id] = job
+        with self._lock:
+            self.jobs[job.id] = job
 
         def _runner():
             try:
@@ -43,3 +46,6 @@ class TaskQueue:
         if fut is not None:
             return fut.result(timeout=timeout)
         return job.result
+
+    def shutdown(self, wait: bool = True) -> None:
+        self.pool.shutdown(wait=wait)
