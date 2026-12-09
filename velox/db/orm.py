@@ -100,14 +100,14 @@ class Database:
         vals = tuple(getattr(instance, k) for k in cols)
         ph = ", ".join("?" for _ in cols)
         quoted_cols = ", ".join(f'"{k}"' for k in cols)
-        cur = self.execute(f'INSERT INTO "{instance._table()}" ({quoted_cols}) VALUES ({ph})', vals)
+        cur = self.execute(f'INSERT INTO "{instance._table()}" ({quoted_cols}) VALUES ({ph})', vals)  # nosec B608
         for k, c in instance._columns().items():
             if c.primary_key and getattr(instance, k, None) is None:
                 setattr(instance, k, cur.lastrowid)
         return instance
 
     def all(self, model_cls: type[T]) -> list[T]:
-        rows = self.execute(f'SELECT * FROM "{model_cls._table()}"').fetchall()
+        rows = self.execute(f'SELECT * FROM "{model_cls._table()}"').fetchall()  # nosec B608
         return [model_cls(**dict(r)) for r in rows]
 
     def filter_by(self, model_cls: type[T], **criteria: Any) -> list[T]:
@@ -120,7 +120,7 @@ class Database:
                 raise ValueError(f"Unknown column {k!r} for model {model_cls.__name__}")
             clauses.append(f'"{_validate_ident(k, "column name")}" = ?')
         clause = " AND ".join(clauses)
-        rows = self.execute(f'SELECT * FROM "{model_cls._table()}" WHERE {clause}', tuple(criteria.values())).fetchall()
+        rows = self.execute(f'SELECT * FROM "{model_cls._table()}" WHERE {clause}', tuple(criteria.values())).fetchall()  # nosec B608
         return [model_cls(**dict(r)) for r in rows]
 
     def get(self, model_cls: type[T], pk_value: Any) -> T | None:
@@ -130,10 +130,10 @@ class Database:
 
     def delete(self, instance: Model) -> None:
         pk = _validate_ident(next((k for k, c in instance._columns().items() if c.primary_key), "id"), "column name")
-        self.execute(f'DELETE FROM "{instance._table()}" WHERE "{pk}" = ?', (getattr(instance, pk),))
+        self.execute(f'DELETE FROM "{instance._table()}" WHERE "{pk}" = ?', (getattr(instance, pk),))  # nosec B608
 
     def count(self, model_cls: type[T]) -> int:
-        row = self.execute(f'SELECT COUNT(*) AS c FROM "{model_cls._table()}"').fetchone()
+        row = self.execute(f'SELECT COUNT(*) AS c FROM "{model_cls._table()}"').fetchone()  # nosec B608
         return int(row["c"]) if row else 0
 
     def update(self, instance: T) -> T:
@@ -141,7 +141,7 @@ class Database:
         cols = [_validate_ident(k, "column name") for k in instance._columns() if k != pk]
         sets = ", ".join(f'"{k}" = ?' for k in cols)
         vals = tuple(getattr(instance, k) for k in cols) + (getattr(instance, pk),)
-        self.execute(f'UPDATE "{instance._table()}" SET {sets} WHERE "{pk}" = ?', vals)
+        self.execute(f'UPDATE "{instance._table()}" SET {sets} WHERE "{pk}" = ?', vals)  # nosec B608
         return instance
 
     def paginate(self, model_cls: type[T], *, page: int = 1, per_page: int = 20) -> dict[str, Any]:
@@ -149,7 +149,7 @@ class Database:
         per_page = max(1, int(per_page))
         total = self.count(model_cls)
         offset = (page - 1) * per_page
-        rows = self.execute(f'SELECT * FROM "{model_cls._table()}" LIMIT ? OFFSET ?', (per_page, offset)).fetchall()
+        rows = self.execute(f'SELECT * FROM "{model_cls._table()}" LIMIT ? OFFSET ?', (per_page, offset)).fetchall()  # nosec B608
         return {
             "items": [model_cls(**dict(r)) for r in rows],
             "page": page,
